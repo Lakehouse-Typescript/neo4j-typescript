@@ -1,0 +1,9 @@
+neo4j-typescript
+
+The directory test/tck/features and test/tck/graphs contain the openCypher Technology
+Compatibility Kit, Copyright (c) "Neo4j", Neo4j Sweden AB [https://neo4j.com], licensed
+under the Apache License, Version 2.0. See test/tck/LICENSE and test/tck/NOTICE. They are
+used for tests only and are not part of the published package.
+
+"Neo4j" and "Cypher" are trademarks of Neo4j, Inc. This project is not affiliated with
+or endorsed by Neo4j, Inc.

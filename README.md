@@ -1,1 +1,284 @@
 # neo4j-typescript
+
+A graph database that speaks Cypher, written in TypeScript without dependencies. Run it inside your Node.js process, or as a server that existing Neo4j drivers and tools can connect to.
+
+- **Embedded:** `openDatabase()` in memory, or in a directory with a write-ahead log and crash recovery.
+- **Server:** Bolt and HTTP. Tested with the official JavaScript, Python and Java drivers, `cypher-shell` and Neo4j Browser.
+- **Client:** a typed client with a connection pool, for this server or for Neo4j itself.
+- **Command line:** `neo4j-ts server | query | shell | backup`.
+
+Answers are checked against the [openCypher TCK](https://github.com/opencypher/openCypher/tree/main/tck) and side by side with Neo4j Community 2026.11. What differs is listed in [docs/compatibility.md](docs/compatibility.md).
+
+This project is not made or endorsed by Neo4j, Inc. "Neo4j" and "Cypher" are trademarks of Neo4j, Inc. If you need clustering, roles or a support contract, use Neo4j.
+
+## Install
+
+Needs Node.js 22.18 or later. The package is not on npm: the npm package named `neo4j-typescript` belongs to **another project**. Build it from this directory and install the file:
+
+```sh
+npm install && npm run build && npm pack
+npm install ./neo4j-typescript-0.2.0.tgz   # in your project
+```
+
+## Use it in your process
+
+```ts
+import { openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase() // or { path: './data' } to keep the data
+
+await db.query(`
+  CREATE (keanu:Person {name: 'Keanu Reeves', born: 1964}),
+         (carrie:Person {name: 'Carrie-Anne Moss', born: 1967}),
+         (matrix:Movie {title: 'The Matrix', released: 1999}),
+         (keanu)-[:ACTED_IN {role: 'Neo'}]->(matrix),
+         (carrie)-[:ACTED_IN {role: 'Trinity'}]->(matrix)`)
+
+const { rows, summary } = await db.query<{ name: string; role: string }>(
+  'MATCH (p:Person)-[r:ACTED_IN]->(:Movie {title: $title}) RETURN p.name AS name, r.role AS role ORDER BY name',
+  { title: 'The Matrix' },
+)
+console.log(rows)
+// → [
+// →   { name: 'Carrie-Anne Moss', role: 'Trinity' },
+// →   { name: 'Keanu Reeves', role: 'Neo' }
+// → ]
+console.log(summary.kind, rows[0]?.role)
+// → r Trinity
+
+await db.close()
+```
+
+Values in a tagged query become parameters, so they can never change the statement. Labels and property names cannot be parameters in Cypher; `ident` quotes them.
+
+```ts
+import { ident, openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase()
+const label = 'Person', born = 1964
+await db.cypher`CREATE (:${ident(label)} {name: ${"Robert'); DROP"}, born: ${born}})`
+console.log(await db.cypher<{ name: string }>`MATCH (p:${ident(label)} {born: ${born}}) RETURN p.name AS name`)
+// → [ { name: "Robert'); DROP" } ]
+await db.close()
+```
+
+### Transactions
+
+`transaction` commits when your function returns, rolls back when it throws, and runs it again after a deadlock.
+
+```ts
+import { Neo4jError, openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase()
+await db.query('CREATE (:Account {id: 1, balance: 100}), (:Account {id: 2, balance: 0})')
+
+const transfer = (from: number, to: number, amount: number): Promise<void> =>
+  db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ balance: number }>('MATCH (a:Account {id: $from}) SET a.balance = a.balance - $amount RETURN a.balance AS balance', { from, amount })
+    if (rows[0]!.balance < 0) throw new Error('not enough money')
+    await tx.query('MATCH (a:Account {id: $to}) SET a.balance = a.balance + $amount', { to, amount })
+  })
+
+await transfer(1, 2, 70)
+await transfer(1, 2, 70).catch((e: Error) => console.log(e.message))
+// → not enough money
+console.log((await db.query('MATCH (a:Account) RETURN a.id AS id, a.balance AS balance ORDER BY id')).rows)
+// → [ { id: 1, balance: 30 }, { id: 2, balance: 70 } ]
+
+// Errors have the codes of Neo4j.
+await db.query('CREATE CONSTRAINT FOR (a:Account) REQUIRE a.id IS UNIQUE')
+await db.query('CREATE (:Account {id: 1})').catch((e: unknown) => {
+  if (e instanceof Neo4jError) console.log(e.code, e.retryable)
+})
+// → Neo.ClientError.Schema.ConstraintValidationFailed false
+await db.close()
+```
+
+`db.begin()` starts a transaction that you end yourself. With `await using tx = await db.begin()` it cannot be left open (needs Node.js 24, or TypeScript to compile it for 22).
+
+### Large results
+
+`stream` computes rows as you read them. Leaving the loop ends the statement.
+
+```ts
+import { openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase()
+let sum = 0
+for await (const { n } of db.stream<{ n: number }>('UNWIND range(1, 1000000000) AS n RETURN n')) {
+  sum += n
+  if (n === 1000) break
+}
+console.log(sum)
+// → 500500
+await db.close()
+```
+
+A statement can be stopped with `{ timeout: 500 }` or `{ signal }` as the third argument of `query` and `stream`. One that needs more memory than there is fails with `Neo.TransientError.General.OutOfMemoryError`; the process goes on.
+
+### Several cores
+
+With `openDatabase({ readers: 4 })`, long statements that only read run on four threads next to the main one. Each thread keeps a **copy of the graph**, so this needs five times the memory. The answers are the same: a statement always sees every commit that was confirmed before it began.
+
+A server does this by itself. When long statements overlap it starts as many threads as there are cores and free memory for, and ends them after five minutes without work. `--readers 0` turns this off, `--readers 4` keeps four.
+
+### Values
+
+| Cypher | JavaScript, as a result | Accepted as a parameter |
+| --- | --- | --- |
+| `INTEGER` | `number`, or `bigint` above 2^53 | whole `number`, `bigint` |
+| `FLOAT` | `number` | `number` with a fraction; `float(1)` for a whole one |
+| `STRING`, `BOOLEAN`, `null` | the same | the same; `undefined` counts as `null` |
+| `LIST`, `MAP` | array, plain object | array, typed array, plain object, `Map` |
+| `NODE`, `RELATIONSHIP`, `PATH` | `Node`, `Relationship`, `Path` | not allowed; pass an `elementId` |
+| `DATE`, `ZONED DATETIME`, … | `CypherDate`, `DateTime`, `LocalDateTime`, `Time`, `LocalTime`, `Duration` | the same, and `Date` |
+| `POINT`, `VECTOR` | `Point`, `Vector` | the same; `vector([…], 'FLOAT32')` |
+
+```ts
+import { CypherDate, float, type Node, openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase()
+const [row] = await db.cypher<{ e: Node<{ day: CypherDate; price: number }>; big: bigint; type: string }>`
+  CREATE (e:Event {day: ${CypherDate.of(2026, 12, 22)}, price: ${float(5)}})
+  RETURN e, 9007199254740993 AS big, valueType(e.price) AS type`
+console.log(row!.e.properties.day.toString(), row!.e.labels, row!.big, row!.type)
+// → 2026-12-22 [ 'Event' ] 9007199254740993n FLOAT NOT NULL
+await db.close()
+```
+
+### Vector and full-text search
+
+```ts
+import { openDatabase } from 'neo4j-typescript'
+
+const db = await openDatabase()
+await db.query(`CREATE VECTOR INDEX moviePlots FOR (m:Movie) ON (m.embedding) WITH [m.year]
+                OPTIONS {indexConfig: {\`vector.dimensions\`: 3}}`)
+await db.query('CREATE FULLTEXT INDEX movieText FOR (m:Movie) ON EACH [m.title]')
+await db.query('UNWIND $movies AS m CREATE (n:Movie) SET n = m', {
+  movies: [
+    { title: 'Alien', year: 1979, embedding: [0.9, 0.1, 0.2] },
+    { title: 'Aliens', year: 1986, embedding: [0.8, 0.2, 0.3] },
+    { title: 'Notting Hill', year: 1999, embedding: [0.1, 0.9, 0.4] },
+  ],
+})
+
+const similar = await db.query(`
+  MATCH (m:Movie)
+  SEARCH m IN (VECTOR INDEX moviePlots FOR $query WHERE m.year > 1980 LIMIT 1) SCORE AS score
+  RETURN m.title AS title, round(score, 2) AS score`, { query: [1, 0, 0.1] })
+console.log(similar.rows)
+// → [ { title: 'Aliens', score: 0.97 } ]
+
+const found = await db.query(`
+  MATCH (m) SEARCH m IN (FULLTEXT INDEX movieText FOR 'alien~' LIMIT 10) SCORE AS score
+  RETURN collect(m.title) AS titles`)
+console.log(found.rows)
+// → [ { titles: [ 'Alien', 'Aliens' ] } ]
+await db.close()
+```
+
+### Your own procedures
+
+```ts
+import { defineProcedure, openDatabase } from 'neo4j-typescript'
+
+const words = defineProcedure({
+  name: 'text.words',
+  args: { text: 'STRING' },
+  yields: { word: 'STRING' },
+  run: ({ text }) => String(text).split(/\s+/).map((word) => ({ word })),
+})
+const db = await openDatabase({ procedures: [words] })
+console.log((await db.query("CALL text.words('graphs are everywhere') YIELD word RETURN count(word) AS n")).rows)
+// → [ { n: 3 } ]
+await db.close()
+```
+
+## Run a server
+
+```sh
+NEO4J_AUTH=neo4j/a-long-password npx neo4j-ts server --data ./data
+```
+
+Any Neo4j driver can now connect to `bolt://localhost:7687` or `neo4j://localhost:7687`. The HTTP API is on port 7474.
+
+The same from code, with the client of this package:
+
+```ts
+import { connect } from 'neo4j-typescript/client'
+import { startServer } from 'neo4j-typescript/server'
+
+const server = await startServer({ boltPort: 0, httpPort: false, auth: { password: 'a-long-password' } })
+const db = await connect(server.boltUrl, { auth: { username: 'neo4j', password: 'a-long-password' } })
+await db.query('CREATE (:Person {name: $name})', { name: 'Ada' })
+console.log((await db.query('MATCH (p:Person) RETURN p.name AS name')).rows)
+// → [ { name: 'Ada' } ]
+await db.close()
+await server.close()
+```
+
+The client has the same methods as the embedded database, so code can move from one to the other. Security, TLS, backups and files are described in [docs/operations.md](docs/operations.md).
+
+## Command line
+
+```sh
+neo4j-ts server --memory --no-auth                       # try something out
+neo4j-ts query 'MATCH (n) RETURN count(n) AS n'          # asks the server
+neo4j-ts query --data ./data --format json -f report.cypher
+neo4j-ts shell
+neo4j-ts backup --data ./data ./backup-2026-12-22
+```
+
+## Speed
+
+Measured with `scripts/bench.ts`: 50,000 people and 500,000 relationships, both servers on the same 4-core machine, writing to disk before each commit is confirmed, through the official JavaScript driver. The better of two runs, in milliseconds; lower is better. Your numbers will differ.
+
+| | This package | Neo4j Community 2026.11 |
+| --- | ---: | ---: |
+| Load 50,000 nodes | 386 | 596 |
+| Load 500,000 relationships | 4,500 | 11,386 |
+| Find a node by index | 0.30 | 1.19 |
+| The same, 32 at a time, per query | 0.09 | 0.15 |
+| Friends of friends | 0.34 | 0.72 |
+| Three steps away | 1.11 | 1.25 |
+| Shortest path | 0.82 | 1.15 |
+| Group 50,000 nodes by city | 6.8 | 20.1 |
+| Filter 50,000 nodes without an index | 3.6 | 11.0 |
+| Ten oldest of 50,000 | 7.3 | 14.2 |
+| All pairs that know each other | 650 | **355** |
+| Read 20,000 nodes | 80 | 91 |
+| Create one node | 0.82 | 1.40 |
+| Create 32 at a time, per node | 0.11 | 0.19 |
+| Update one node | 0.76 | 0.93 |
+| Delete everything | 1,935 | 4,487 |
+
+Long queries at the same time, and short ones beside them, measured with `scripts/parallel.ts` over 30,000 two-step paths:
+
+| | Without reader threads | With four | Neo4j |
+| --- | ---: | ---: | ---: |
+| Long queries per second, one at a time | 18 | 20 | 12 |
+| The same, eight at a time | 19 | 75 | 49 |
+| Find a node beside four long queries, in ms | 32.5 | 0.12 | 0.49 |
+
+Neo4j can also use several cores for one query, in its Enterprise edition. Here one query uses one core.
+
+## Limits
+
+- **The graph has to fit in memory:** about 215 bytes for a node with three properties and 210 for a relationship. For more than Node.js allows by default, set `NODE_OPTIONS=--max-old-space-size=16000`.
+- **One process, and one thread that writes.** There are no clusters and no replicas. Long statements that read can use [other cores](docs/operations.md#long-queries), at the price of a copy of the graph for each. On the main thread long statements take turns, except while they sort or compute subqueries inside expressions, such as `COUNT { … }`.
+- **One database per directory or server.** `CREATE DATABASE`, roles and other features of Neo4j Enterprise are not there. Every user may do everything.
+- **Its own file format.** It cannot open the files of a Neo4j server. To move data, use `LOAD CSV` or read and write through the client.
+
+## Development
+
+```sh
+npm test             # needs no build
+npm run typecheck
+```
+
+`test/compare` holds the programs that compare this package with a running Neo4j. Start one that you can afford to lose; they delete its data.
+
+## License
+
+[Apache License 2.0](LICENSE). The test suite in `test/tck/features` comes from openCypher, see [NOTICE](NOTICE).
