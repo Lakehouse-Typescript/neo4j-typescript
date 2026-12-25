@@ -14,10 +14,10 @@ test('the examples of the documentation compile and print what they say', async 
   const texts = await Promise.all(['README.md', 'docs/operations.md', 'docs/compatibility.md'].map((f) => readFile(join(root, f), 'utf8')))
   const blocks = texts.flatMap((text) => [...text.matchAll(/^```ts\n(.*?)^```/gms)].map((m) => m[1]!))
   assert.ok(blocks.length >= 8)
-  const sources: Record<string, string> = { 'neo4j-typescript': 'index.ts', 'neo4j-typescript/server': 'server.ts', 'neo4j-typescript/client': 'client/index.ts' }
+  const sources: Record<string, string> = { 'neo4j-database': 'index.ts', 'neo4j-database/server': 'server.ts', 'neo4j-database/client': 'client/index.ts' }
   const files = await Promise.all(blocks.map(async (text, i) => {
     const file = join(dir, `example-${i + 1}.mts`)
-    await writeFile(file, text.replace(/from '(neo4j-typescript[^']*)'/g, (_, name: string) => `from '${relative(dir, join(root, 'src', sources[name]!))}'`))
+    await writeFile(file, text.replace(/from '(neo4j-database[^']*)'/g, (_, name: string) => `from '${relative(dir, join(root, 'src', sources[name]!))}'`))
     return file
   }))
   await symlink(join(root, 'node_modules'), join(dir, 'node_modules'))

@@ -61,7 +61,7 @@ While the database is open, from the process that has it open:
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openDatabase } from 'neo4j-typescript'
+import { openDatabase } from 'neo4j-database'
 
 const dir = await mkdtemp(join(tmpdir(), 'graph-'))
 const db = await openDatabase({ path: join(dir, 'data') })

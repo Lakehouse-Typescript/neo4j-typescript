@@ -1,5 +1,5 @@
 /**
- * Connects to a server over Bolt: the one from `neo4j-typescript/server`, or Neo4j itself from version 4.3.
+ * Connects to a server over Bolt: the one from `neo4j-database/server`, or Neo4j itself from version 4.3.
  *
  * @module
  */
@@ -504,7 +504,7 @@ export async function connect(url: string, options: ConnectOptions = {}): Promis
   const path = decodeURIComponent(u.pathname.replace(/^\//, ''))
   if (path !== '') throw bad(`it has a path. Name the database with the option database: ${JSON.stringify(path)}`)
   const settings = {
-    auth, tls: security ? { rejectUnauthorized: security === '+s', ...options.tls } : null, userAgent: options.userAgent ?? 'neo4j-typescript/0.1',
+    auth, tls: security ? { rejectUnauthorized: security === '+s', ...options.tls } : null, userAgent: options.userAgent ?? 'neo4j-database/0.2.0',
     connectTimeoutMs: options.connectTimeout ?? 30_000, maxConnections: Math.max(options.maxConnections ?? 100, 1), acquireTimeoutMs: options.acquireTimeout ?? 60_000, idleMs: options.idleTimeout ?? 600_000,
   }
   const context = new Map<string, unknown>([...u.searchParams, ['address', `${u.hostname}:${seed.port}`]])

@@ -1,6 +1,6 @@
-# neo4j-typescript
+# neo4j-database
 
-Node.js 22.18.0+ · [Setup](#install) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem][lh-hub]
+Node.js 22.18.0+ · [Install](#install) · [npm](https://www.npmjs.com/package/neo4j-database) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem][lh-hub]
 
 A graph database that speaks Cypher, written in TypeScript without dependencies. Run it inside your Node.js process, or as a server that existing Neo4j drivers and tools can connect to.
 
@@ -15,11 +15,10 @@ This project is not made or endorsed by Neo4j, Inc. "Neo4j" and "Cypher" are tra
 
 ## Install
 
-Needs Node.js 22.18 or later. The package is not on npm: the npm package named `neo4j-typescript` belongs to **another project**. Build it from this directory and install the file:
+Use Node.js 22.18 or later.
 
 ```sh
-npm install && npm run build && npm pack
-npm install ./neo4j-typescript-0.2.0.tgz   # in your project
+npm install neo4j-database
 ```
 
 ## Use it in your process
@@ -28,7 +27,7 @@ Save this as `example.mts` and run `node --experimental-strip-types example.mts`
 The in-memory query returns two actors and their roles.
 
 ```ts
-import { openDatabase } from 'neo4j-typescript'
+import { openDatabase } from 'neo4j-database'
 
 const db = await openDatabase() // or { path: './data' } to keep the data
 
@@ -57,7 +56,7 @@ await db.close()
 Values in a tagged query become parameters, so they can never change the statement. Labels and property names cannot be parameters in Cypher; `ident` quotes them.
 
 ```ts
-import { ident, openDatabase } from 'neo4j-typescript'
+import { ident, openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
 const label = 'Person', born = 1964
@@ -72,7 +71,7 @@ await db.close()
 `transaction` commits when your function returns, rolls back when it throws, and runs it again after a deadlock.
 
 ```ts
-import { Neo4jError, openDatabase } from 'neo4j-typescript'
+import { Neo4jError, openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
 await db.query('CREATE (:Account {id: 1, balance: 100}), (:Account {id: 2, balance: 0})')
@@ -106,7 +105,7 @@ await db.close()
 `stream` computes rows as you read them. Leaving the loop ends the statement. Await `stream.summary` after the loop, including after `break`. It resolves with the statement summary or rejects with the query or cleanup error. Writes still complete when you stop reading rows.
 
 ```ts
-import { openDatabase } from 'neo4j-typescript'
+import { openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
 let sum = 0
@@ -143,7 +142,7 @@ A server does this by itself. When long statements overlap it starts as many thr
 | `POINT`, `VECTOR` | `Point`, `Vector` | the same; `vector([…], 'FLOAT32')` |
 
 ```ts
-import { CypherDate, float, type Node, openDatabase } from 'neo4j-typescript'
+import { CypherDate, float, type Node, openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
 const [row] = await db.cypher<{ e: Node<{ day: CypherDate; price: number }>; big: bigint; type: string }>`
@@ -157,7 +156,7 @@ await db.close()
 ### Vector and full-text search
 
 ```ts
-import { openDatabase } from 'neo4j-typescript'
+import { openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
 await db.query(`CREATE VECTOR INDEX moviePlots FOR (m:Movie) ON (m.embedding) WITH [m.year]
@@ -189,7 +188,7 @@ await db.close()
 ### Your own procedures
 
 ```ts
-import { defineProcedure, openDatabase } from 'neo4j-typescript'
+import { defineProcedure, openDatabase } from 'neo4j-database'
 
 const words = defineProcedure({
   name: 'text.words',
@@ -214,8 +213,8 @@ Any Neo4j driver can now connect to `bolt://localhost:7687` or `neo4j://localhos
 The same from code, with the client of this package:
 
 ```ts
-import { connect } from 'neo4j-typescript/client'
-import { startServer } from 'neo4j-typescript/server'
+import { connect } from 'neo4j-database/client'
+import { startServer } from 'neo4j-database/server'
 
 const server = await startServer({ boltPort: 0, httpPort: false, auth: { password: 'a-long-password' } })
 const db = await connect(server.boltUrl, { auth: { username: 'neo4j', password: 'a-long-password' } })

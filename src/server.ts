@@ -90,7 +90,7 @@ export class Server implements AsyncDisposable {
  */
 export async function startServer(options: ServerOptions = {}): Promise<Server> {
   const { host = '127.0.0.1', boltPort = 7687, httpPort = 7474, maxMessageBytes = 256 << 20 } = options
-  const log = options.log ?? ((level: string, message: string) => void (level === 'error' && console.error(`neo4j-typescript: ${message}`)))
+  const log = options.log ?? ((level: string, message: string) => void (level === 'error' && console.error(`neo4j-database: ${message}`)))
   const database = options.database ?? (await openDatabase({ ...options, readers: options.readers ?? 'auto', log }))
   const undo: (() => Promise<unknown> | unknown)[] = options.database ? [] : [() => database.close()]
   try {

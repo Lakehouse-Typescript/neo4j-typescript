@@ -116,7 +116,7 @@ class Reader {
 
   constructor(name: string, id: string, failed: (r: Reader, e: Error) => void) {
     this.#failed = failed
-    this.#worker = new Worker(source, { name: 'neo4j-typescript reader', workerData: { name, id }, execArgv: [], resourceLimits: { maxOldGenerationSizeMb: Math.round(most / 2 ** 20) } })
+    this.#worker = new Worker(source, { name: 'neo4j-database reader', workerData: { name, id }, execArgv: [], resourceLimits: { maxOldGenerationSizeMb: Math.round(most / 2 ** 20) } })
     this.#worker.on('message', (m: Reply) => this.#receive(m))
     this.#worker.on('error', (e) => this.#fail(e as Error))
     this.#worker.on('exit', () => this.#fail(new Error('The thread ended.')))

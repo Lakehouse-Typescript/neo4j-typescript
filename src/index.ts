@@ -2,8 +2,8 @@
  * A graph database that speaks Cypher.
  *
  * - {@link openDatabase} runs one inside this process, in memory or in a directory.
- * - `neo4j-typescript/server` serves it to Neo4j drivers and tools.
- * - `neo4j-typescript/client` connects to a server, this one or Neo4j itself.
+ * - `neo4j-database/server` serves it to Neo4j drivers and tools.
+ * - `neo4j-database/client` connects to a server, this one or Neo4j itself.
  *
  * @module
  */

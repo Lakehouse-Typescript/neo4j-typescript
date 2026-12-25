@@ -273,7 +273,7 @@ export class EmbeddedDatabase extends Database {
  * const { rows } = await db.query('MATCH (p:Person) RETURN p.name AS name')
  */
 export async function openDatabase(options: DatabaseOptions = {}): Promise<EmbeddedDatabase> {
-  const log = options.log ?? ((level: string, message: string) => void (level === 'error' && console.error(`neo4j-typescript: ${message}`)))
+  const log = options.log ?? ((level: string, message: string) => void (level === 'error' && console.error(`neo4j-database: ${message}`)))
   const storage = options.path === undefined ? null : await FileStorage.open(options.path, {
     log, ...(options.name === undefined ? {} : { name: options.name }), ...(options.fsync === undefined ? {} : { fsync: options.fsync }), ...(options.checkpointBytes === undefined ? {} : { checkpointBytes: options.checkpointBytes }),
   })
