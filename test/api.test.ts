@@ -36,6 +36,12 @@ test('streams and tagged queries', async (t) => {
   for await (const { i } of stream) if (i === 5000) break; else n++
   assert.equal(n, 4999)
   assert.equal((await stream.summary).kind, 'r')
+  const short = db.stream('UNWIND [1, 2] AS x RETURN x')
+  for await (const _ of short) break
+  assert.equal((await short.summary).kind, 'r')
+  const interrupted = db.stream('UNWIND [1, 0] AS x RETURN 1 / x AS y')
+  for await (const _ of interrupted) break
+  await assert.rejects(interrupted.summary, { code: 'Neo.ClientError.Statement.ArithmeticError' })
   const bad = db.stream('UNWIND [1, 0] AS x RETURN 1 / x AS y')
   const seen: unknown[] = []
   await assert.rejects(async () => {

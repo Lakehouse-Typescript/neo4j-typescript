@@ -52,7 +52,7 @@ export interface RetryOptions extends TransactionOptions {
 
 /** Rows of a statement, read as they are needed. */
 export interface QueryStream<Row extends object = Record<string, unknown>> extends AsyncIterable<Row> {
-  /** Resolves after the last row was read. */
+  /** Settles when iteration completes or exits early. Query and cleanup errors reject it. */
   readonly summary: Promise<Summary>
 }
 
@@ -124,33 +124,37 @@ export abstract class Queryable {
     summary.catch(() => {})
     const start = async function* (this: Queryable): AsyncGenerator<Row, void, undefined> {
       let cursor: Cursor | null = null
-      let more = true
       try {
         cursor = await this.open(cypher, toParams(params), options)
         const make = rowMaker<Row>(cursor.columns)
-        while (more) {
-          const batch: Row[] = []
-          let error: { e: unknown } | null = null
-          try {
-            more = await cursor.pull(1000, (values) => void batch.push(make(values)))
-          } catch (e) {
-            // The rows before the error still count.
-            error = { e }
-            more = false
+        let more = true
+        let pullFailed = false
+        try {
+          while (more) {
+            const batch: Row[] = []
+            try {
+              more = await cursor.pull(1000, (values) => void batch.push(make(values)))
+            } catch (e) {
+              // The rows before the error still count.
+              pullFailed = true
+              more = false
+              try {
+                yield* batch
+              } finally {
+                failed(e)
+              }
+              throw e
+            }
+            yield* batch
           }
-          yield* batch
-          if (error) throw error.e
+        } finally {
+          // A return during the final batch skips the code after yield*.
+          if (more) await cursor.discard()
+          if (!pullFailed) done(cursor.summary())
         }
-        done(cursor.summary())
       } catch (e) {
-        more = false
         failed(e)
         throw e
-      } finally {
-        if (more && cursor) {
-          await cursor.discard()
-          done(cursor.summary())
-        }
       }
     }
     const rows = start.call(this)

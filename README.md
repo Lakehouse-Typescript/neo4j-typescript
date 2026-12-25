@@ -103,19 +103,21 @@ await db.close()
 
 ### Large results
 
-`stream` computes rows as you read them. Leaving the loop ends the statement.
+`stream` computes rows as you read them. Leaving the loop ends the statement. Await `stream.summary` after the loop, including after `break`. It resolves with the statement summary or rejects with the query or cleanup error. Writes still complete when you stop reading rows.
 
 ```ts
 import { openDatabase } from 'neo4j-typescript'
 
 const db = await openDatabase()
 let sum = 0
-for await (const { n } of db.stream<{ n: number }>('UNWIND range(1, 1000000000) AS n RETURN n')) {
+const stream = db.stream<{ n: number }>('UNWIND range(1, 1000000000) AS n RETURN n')
+for await (const { n } of stream) {
   sum += n
   if (n === 1000) break
 }
 console.log(sum)
 // → 500500
+console.log((await stream.summary).kind) // r
 await db.close()
 ```
 
