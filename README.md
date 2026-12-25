@@ -275,6 +275,25 @@ Neo4j can also use several cores for one query, in its Enterprise edition. Here 
 - **One database per directory or server.** `CREATE DATABASE`, roles and other features of Neo4j Enterprise are not there. Every user may do everything.
 - **Its own file format.** It cannot open the files of a Neo4j server. To move data, use `LOAD CSV` or read and write through the client.
 
+## Bound transaction retries and statement time
+
+```js
+async function loadCount(db) {
+  const signal = AbortSignal.timeout(2000);
+  return db.transaction(async (tx) => {
+    const result = await tx.query("MATCH (n) RETURN count(n) AS total", {}, { signal });
+    return result.rows[0];
+  }, { maxRetryMs: 750, signal });
+}
+```
+
+`maxRetryMs` controls whether another attempt can start after a retryable
+failure. The current statement can run longer. Sharing the same signal with
+each statement and the transaction gives all attempts one deadline. An
+aborted statement rejects with the signal reason. The transaction attempts
+a rollback and propagates cancellation. Keep external effects after commit
+because the callback can run more than once.
+
 ## Development
 
 ```sh
