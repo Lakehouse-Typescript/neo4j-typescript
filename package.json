@@ -16,7 +16,7 @@
   "keywords": ["graph", "database", "cypher", "neo4j", "bolt", "embedded", "gql"],
   "engines": { "node": ">=22.18.0" },
   "sideEffects": false,
-  "files": ["dist/", "bin/", "docs/", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"],
+  "files": ["dist/", "bin/", "docs/", "README.md", "LICENSE", "NOTICE"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./server": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },

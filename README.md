@@ -1,6 +1,6 @@
 # neo4j-typescript
 
-Node.js 22.18.0+ · [Setup](#install) · [Ecosystem][lh-hub]
+Node.js 22.18.0+ · [Setup](#install) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem][lh-hub]
 
 A graph database that speaks Cypher, written in TypeScript without dependencies. Run it inside your Node.js process, or as a server that existing Neo4j drivers and tools can connect to.
 
