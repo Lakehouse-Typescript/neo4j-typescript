@@ -117,7 +117,8 @@ for await (const { n } of stream) {
 }
 console.log(sum)
 // → 500500
-console.log((await stream.summary).kind) // r
+console.log((await stream.summary).kind)
+// → r
 await db.close()
 ```
 

@@ -188,8 +188,15 @@ test('a snapshot taken during writes is complete', async (t) => {
     }
   }
   const writers = [1, 2, 3, 4].map(writer)
-  for (let i = 0; i < 3; i++) await db.checkpoint()
-  stop = true
+  // Keep taking snapshots until writers have crossed the coverage threshold.
+  try {
+    for (let i = 0; i < 3 || writes <= 50; i++) {
+      await db.checkpoint()
+      if (i === 29) break
+    }
+  } finally {
+    stop = true
+  }
   await Promise.all(writers)
   assert.ok(writes > 50, `only ${writes} writes ran beside the snapshots`)
   const before = await dump(db)

@@ -65,10 +65,13 @@ export class HttpApi {
         res.destroy()
         return
       }
+      // Let the response flush before closing a connection with an unread body.
+      if (!req.complete) {
+        res.setHeader('Connection', 'close')
+        req.resume()
+      }
       const legacy = /^\/db\/[^/]+\/tx/.test(req.url ?? '') && failed.status !== 401 && failed.status !== 405
       send(res, failed.status, legacy ? `{"results":[],"notifications":[${DEPRECATED}],"errors":[${errorJson(failed.error)}]}` : `{"errors":[${errorJson(failed.error)}]}`, failed.headers)
-      // What is left of the request is of no use.
-      if (!req.complete) req.destroy()
     })
   }
 
