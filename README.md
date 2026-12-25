@@ -1,5 +1,7 @@
 # neo4j-typescript
 
+Node.js 22.18.0+ · [Setup](#install) · [Ecosystem][lh-hub]
+
 A graph database that speaks Cypher, written in TypeScript without dependencies. Run it inside your Node.js process, or as a server that existing Neo4j drivers and tools can connect to.
 
 - **Embedded:** `openDatabase()` in memory, or in a directory with a write-ahead log and crash recovery.
@@ -21,6 +23,9 @@ npm install ./neo4j-typescript-0.2.0.tgz   # in your project
 ```
 
 ## Use it in your process
+
+Save this as `example.mts` and run `node --experimental-strip-types example.mts`.
+The in-memory query returns two actors and their roles.
 
 ```ts
 import { openDatabase } from 'neo4j-typescript'
@@ -282,3 +287,5 @@ npm run typecheck
 ## License
 
 [Apache License 2.0](LICENSE). The test suite in `test/tck/features` comes from openCypher, see [NOTICE](NOTICE).
+
+[lh-hub]: https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs
