@@ -9,7 +9,7 @@ A graph database that speaks Cypher, written in TypeScript without dependencies.
 - **Client:** a typed client with a connection pool, for this server or for Neo4j itself.
 - **Command line:** `neo4j-ts server | query | shell | backup`.
 
-Answers are checked against the [openCypher TCK](https://github.com/opencypher/openCypher/tree/main/tck) and side by side with Neo4j Community 2026.11. What differs is listed in [docs/compatibility.md](docs/compatibility.md).
+Answers are checked against the [openCypher TCK](https://github.com/opencypher/openCypher/tree/main/tck) and side by side with Neo4j Community 2026.11. See [Cypher features and compatibility results](docs/compatibility.md).
 
 This project is not made or endorsed by Neo4j, Inc. "Neo4j" and "Cypher" are trademarks of Neo4j, Inc. If you need clustering, roles or a support contract, use Neo4j.
 
@@ -55,7 +55,7 @@ console.log(summary.kind, rows[0]?.role)
 await db.close()
 ```
 
-Values in a tagged query become parameters, so they can never change the statement. Labels and property names cannot be parameters in Cypher; `ident` quotes them.
+Values in a tagged query become parameters, so they can never change the statement. Use `ident` to quote labels and property names in Cypher.
 
 ```ts
 import { ident, openDatabase } from 'neo4j-database'
@@ -100,7 +100,7 @@ await db.query('CREATE (:Account {id: 1})').catch((e: unknown) => {
 await db.close()
 ```
 
-`db.begin()` starts a transaction that you end yourself. With `await using tx = await db.begin()` it cannot be left open (needs Node.js 24, or TypeScript to compile it for 22).
+`db.begin()` starts a transaction that you end yourself. Use `await using tx = await db.begin()` for automatic cleanup on Node.js 24, or compile with TypeScript for Node.js 22.
 
 ### Large results
 
@@ -272,12 +272,12 @@ Long queries at the same time, and short ones beside them, measured with `script
 
 Neo4j can also use several cores for one query, in its Enterprise edition. Here one query uses one core.
 
-## Limits
+## Planning a deployment
 
-- **The graph has to fit in memory:** about 215 bytes for a node with three properties and 210 for a relationship. For more than Node.js allows by default, set `NODE_OPTIONS=--max-old-space-size=16000`.
-- **One process, and one thread that writes.** There are no clusters and no replicas. Long statements that read can use [other cores](docs/operations.md#long-queries), at the price of a copy of the graph for each. On the main thread long statements take turns, except while they sort or compute subqueries inside expressions, such as `COUNT { … }`.
-- **One database per directory or server.** `CREATE DATABASE`, roles and other features of Neo4j Enterprise are not there. Every user may do everything.
-- **Its own file format.** It cannot open the files of a Neo4j server. To move data, use `LOAD CSV` or read and write through the client.
+- **Memory.** Size the heap for the full graph. Allow about 215 bytes per node with three properties and 210 per relationship. To increase the heap, set `NODE_OPTIONS=--max-old-space-size=16000`.
+- **Parallel reads.** One process handles writes on a single thread. Run long reads on [additional cores](docs/operations.md#long-queries) and allow one copy of the graph per reader. Statements on the main thread take turns except during sorts and expression subqueries such as `COUNT { … }`.
+- **Access.** Use one database per directory or server. Every user has full access. Choose Neo4j Enterprise for clustering, replicas, or role-based permissions.
+- **Data exchange.** This database uses its own file format. Move data from Neo4j through `LOAD CSV` or the client API.
 
 ## Bound transaction retries and statement time
 

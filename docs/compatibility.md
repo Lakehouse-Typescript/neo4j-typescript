@@ -6,40 +6,39 @@ The reference is Neo4j Community 2026.11 with Cypher 25, its default language.
 
 | Check | Result |
 | --- | --- |
-| openCypher TCK, 3,867 scenarios with outlines expanded | All pass except five, in which Neo4j does not follow the TCK either; there this package does what Neo4j does. They are listed in `test/tck/run.ts` |
-| Random statements on both, `test/compare/random.ts` | Of the last 4,000 that read and 1,365 that write, 4 differ. All are oddities of Neo4j, see below |
+| openCypher TCK, 3,867 scenarios with outlines expanded | 3,862 match the TCK. The other five follow Neo4j Community behavior and are listed in `test/tck/run.ts`. |
+| Random statements on both, `test/compare/random.ts` | Four results differed across 4,000 reads and 1,365 writes. See the examples below. |
 | Every function with many kinds of arguments, `test/compare/functions.ts` | More than 22,000 calls with the same answer; the rest differ in the error code, or answer where Neo4j refuses |
 | Failing statements, `test/errors.test.ts` | Of 767, 642 give the same code, text, GQLSTATUS, cause and position. The rest fail as well, with a different text, status or position |
-| Patterns for dates and durations, `test/patterns.test.ts` | Of 27,000 random ones, those that differ make no sense, such as a duration with text left over, which Neo4j ignores |
+| Patterns for dates and durations, `test/patterns.test.ts` | 27,000 random patterns checked. Differences involve malformed inputs, such as extra text after a duration. |
 | Official drivers for JavaScript, Python and Java (through `cypher-shell`), Neo4j Browser | The same scripts give the same output on both, apart from the texts named below |
 | 32 kills with `SIGKILL` while writing | 70,962 confirmed transactions, none lost |
 
-These checks cannot prove that nothing differs. If something does, please report the statement.
+To report a compatibility difference, include the Cypher statement and the results from each engine.
 
-## What is there
+## Cypher features
 
 - Reading and writing: `MATCH`, `OPTIONAL MATCH`, `CREATE`, `INSERT`, `MERGE`, `SET`, `REMOVE`, `DELETE`, `FOREACH`, `UNWIND`, `FOR`, `LET`, `FILTER`, `WITH`, `RETURN`, `GROUP BY`, `UNION`, `NEXT`, `WHEN … THEN … ELSE`, `LOAD CSV`, `CALL { … }` also `IN TRANSACTIONS`, `EXISTS`, `COUNT` and `COLLECT { … }`.
 - Patterns: label expressions, variable length, quantified path patterns, `SHORTEST k`, `ALL SHORTEST`, `shortestPath()`, `REPEATABLE ELEMENTS`, dynamic labels and types.
 - Indexes: range, text, point, full-text, vector and lookup, with `SEARCH` and the `db.index.…` procedures. Constraints: unique, key, existence and type.
-- All functions of Cypher 25 except those named below, among them temporal, spatial, vector and `coll.*`.
+- Cypher 25 functions include temporal, spatial, vector and `coll.*` operations.
 - Reading and writing dates, times and durations with a pattern: `format(d, 'dd.MM.yyyy')`, `date('03.02.2026', 'dd.MM.yyyy')`.
 - `EXPLAIN`, `PROFILE`, notifications, counters, GQLSTATUS codes with their causes and positions, positions in error messages.
 - Transactions are read committed, with locks and deadlock detection, as in Neo4j.
 
 Existence, key and type constraints need Neo4j Enterprise; here they are always available.
 
-## What is missing
+## Porting a Neo4j application
 
-- Several databases, aliases, roles and privileges, graph types, clusters, change data capture and other Enterprise features.
-- APOC, Graph Data Science and other plugins. Write procedures in TypeScript with `defineProcedure`.
-- The `UUID` type. `uuid()` returns a string.
-- `trim(BOTH 'x', s)` with a comma, hexadecimal numbers with a fraction in text.
-- The rules of Cypher 5. A statement that begins with `CYPHER 5` runs with those of Cypher 25.
-- Opening the files, dumps and backups of Neo4j.
+- **Deployment.** Use one database per server or directory. Plan for a single process with full access for each user. Keep workloads requiring clusters, database aliases, roles, graph types, or change data capture on a suitable Neo4j deployment.
+- **Procedures.** Use `defineProcedure` to implement custom logic in TypeScript when porting applications that use APOC, Graph Data Science or other plugins.
+- **Values.** `uuid()` returns a string. Rewrite the comma form of `trim(BOTH 'x', s)` and convert fractional hexadecimal text before querying.
+- **Queries.** Cypher 25 rules apply to every statement, including those with a `CYPHER 5` prefix.
+- **Data transfer.** Export records from Neo4j and import them with `LOAD CSV` or the client. Server files, dumps and backups use a different format.
 
-## What differs on purpose
+## Query semantics
 
-Neo4j sometimes gives answers that contradict its own documentation. This package gives the documented answer:
+These examples follow the documented Cypher rules where results vary between engines.
 
 - `MATCH (a)-[:R|S]-(b) CREATE (a)-[:S]->(:B)` can find the relationships that it has just created in Neo4j. Here a statement never sees its own later writes.
 - `MATCH ()<-[:R]-(n) DETACH DELETE n` can leave nodes behind in Neo4j that the pattern matches.
