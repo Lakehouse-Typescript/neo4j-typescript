@@ -1,8 +1,10 @@
-# neo4j-database
+# Neo4j Database — Cypher graph queries in Node.js
+
+Run Cypher queries in a TypeScript graph database embedded in Node.js or served over Bolt and HTTP. Connect with existing Neo4j drivers and tools, or use the built-in typed client. The database has zero runtime dependencies.
 
 Node.js 22.18.0+ · [npm](https://www.npmjs.com/package/neo4j-database) · [Ecosystem][lh-hub]
 
-A graph database that speaks Cypher, written in TypeScript without dependencies. Run it inside your Node.js process, or as a server that existing Neo4j drivers and tools can connect to.
+[Quick start](#install) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Embedded](#use-it-in-your-process) · [Server](#run-a-server) · [Development](#development) · [License](#license)
 
 - **Embedded:** `openDatabase()` in memory, or in a directory with a write-ahead log and crash recovery.
 - **Server:** Bolt and HTTP. Tested with the official JavaScript, Python and Java drivers, `cypher-shell` and Neo4j Browser.
@@ -12,8 +14,6 @@ A graph database that speaks Cypher, written in TypeScript without dependencies.
 Answers are checked against the [openCypher TCK](https://github.com/opencypher/openCypher/tree/main/tck) and side by side with Neo4j Community 2026.11. See [Cypher features and compatibility results](docs/compatibility.md).
 
 This project is not made or endorsed by Neo4j, Inc. "Neo4j" and "Cypher" are trademarks of Neo4j, Inc. If you need clustering, roles or a support contract, use Neo4j.
-
-[Quick start](#install) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Embedded](#use-it-in-your-process) · [Server](#run-a-server) · [Development](#development) · [License](#license)
 
 ## Install
 

@@ -1,7 +1,7 @@
 {
   "name": "neo4j-database",
   "version": "0.2.0",
-  "description": "A Neo4j-compatible graph database for Node.js: Cypher engine, embedded database, Bolt and HTTP server, and typed client.",
+  "description": "Run Cypher queries in a TypeScript graph database embedded in Node.js or served over Bolt and HTTP.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Lakehouse-Typescript/neo4j-typescript.git"

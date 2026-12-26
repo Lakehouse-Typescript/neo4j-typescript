@@ -1,4 +1,6 @@
-# Neo4j features
+# Neo4j Database features
+
+[Quick start](README.md#install) · [neo4j-database](README.md)
 
 ## Query a graph
 
