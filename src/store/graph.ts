@@ -372,6 +372,8 @@ export class Graph {
     ;(this.byType[r.type] ??= new IdBitmap()).add(r.id)
     r.outPos = append(r.start, 'outs', r)
     r.inPos = append(r.end, 'ins', r)
+    r.start.outMask |= r.end.neighborBit
+    r.end.inMask |= r.start.neighborBit
     this.#indexRecord(r, NO_LABELS, r.shape, r.values, true)
   }
   changeNode(n: NodeRecord, labels: LabelSet, shape: Shape, values: unknown[]): void {
@@ -418,6 +420,9 @@ export class Graph {
     this.byType[r.type]?.delete(r.id)
     remove(r.start.outs!, r, r.outPos, true)
     remove(r.end.ins!, r, r.inPos, false)
+    // Other edges may share a bit. Clear the mask only when the whole side is empty.
+    if (r.start.outs!.length === 0) r.start.outMask = 0
+    if (r.end.ins!.length === 0) r.end.inMask = 0
     this.rels.delete(r.id)
     r.state = DEAD
   }

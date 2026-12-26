@@ -113,12 +113,21 @@ export class NodeRecord {
   values: unknown[]
   outs: RelList[] | null = null
   ins: RelList[] | null = null
+  /** One bit per neighbor id modulo 32. Only a missing bit rules out a committed edge. */
+  outMask = 0
+  inMask = 0
   pending: Pending | null = null
   constructor(id: number, labels: LabelSet, shape: Shape, values: unknown[]) {
     this.id = id
     this.labels = labels
     this.shape = shape
     this.values = values
+  }
+  get neighborBit(): number {
+    return 1 << (this.id & 31)
+  }
+  mayConnectTo(other: NodeRecord): boolean {
+    return (this.outMask & other.neighborBit) !== 0 && (other.inMask & this.neighborBit) !== 0
   }
 }
 

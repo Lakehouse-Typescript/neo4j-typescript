@@ -299,6 +299,12 @@ class Between {
       this.#commits = tx.graph.commits
       this.#start.node = this.#end.node = null
     }
+    // Skipping a miss changes which side we cache next. With multiple types the two
+    // sides can list them in different orders. The masks cover committed edges only.
+    if (keep && (this.#types?.length === 1 || tx.graph.types.names.length === 1)) {
+      const possible = (this.#dir !== 'in' && start.mayConnectTo(end)) || (this.#dir !== 'out' && end.mayConnectTo(start))
+      if (!possible) return NO_RELS
+    }
     const l = this.#find(start, end, keep)
     // In the same order whichever side was read.
     return l.length > 1 && this.#dir === 'both' ? [...l.filter((r) => r.start === start), ...l.filter((r) => r.start !== start)] : l

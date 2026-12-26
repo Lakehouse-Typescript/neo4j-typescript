@@ -677,7 +677,6 @@ export class RelCursor implements Cursor<RelRecord> {
     this.#target = target
     this.#types = types
     this.#both = dir === 'both'
-    this.#lists.length = this.#lengths.length = this.#incoming.length = 0
     this.#list = this.#pos = 0
     const added = this.#tx.added(node)
     if (dir !== 'in') {
@@ -688,6 +687,9 @@ export class RelCursor implements Cursor<RelRecord> {
       this.#addLists(node.ins, true)
       if (added && added.ins !== null) this.#addList(added.ins, added.ins.length, true)
     }
+    // Reuse the slots across nodes, releasing any old lists we didn't overwrite.
+    if (this.#list < this.#lists.length) this.#lists.length = this.#list
+    this.#list = 0
   }
   #addLists(lists: RelList[] | null, incoming: boolean): void {
     if (lists === null) return
@@ -697,9 +699,10 @@ export class RelCursor implements Cursor<RelRecord> {
     }
   }
   #addList(items: readonly (RelRecord | null)[], size: number, incoming: boolean): void {
-    this.#lists.push(items)
-    this.#lengths.push(size)
-    this.#incoming.push(incoming)
+    const i = this.#list++
+    this.#lists[i] = items
+    this.#lengths[i] = size
+    this.#incoming[i] = incoming
   }
   next(): RelRecord | null {
     const target = this.#target
