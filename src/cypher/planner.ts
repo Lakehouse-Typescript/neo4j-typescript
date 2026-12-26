@@ -4,7 +4,7 @@ import { type LabelSet, NodeRecord, RelRecord, Shape } from '../store/records.ts
 import { RelCursor } from '../store/transaction.ts'
 import { formatValue } from '../values/format.ts'
 import { isInt } from '../values/int.ts'
-import { aggregatorFactory } from './aggregates.ts'
+import { aggregateCall, type AggregateCall } from './aggregates.ts'
 import type { Branch, Clause, Expr, LabelExpr, NodePattern, PathPattern, PatternElement, Projection, Query, RelPattern, RemoveItem, ReturnItem, Search, SetItem, SingleQuery } from './ast.ts'
 import { InTransactions, LoadCsv, maskOf, type Procedure, ProcedureCall } from './calls.ts'
 import { type Exec, type Fn, type Row, YIELD } from './exec.ts'
@@ -668,7 +668,7 @@ class Planner implements SubqueryCompiler {
   /** Splits items into grouping keys, aggregates and what is computed from them. */
   group(items: readonly ReturnItem[], scope: Scope, fixed: ReadonlyMap<string, Variable>, groupBy: readonly Expr[] | null): {
     keys: { slot: number; f: Fn }[]
-    aggregates: { slot: number; make: ReturnType<typeof aggregatorFactory>; counts: number | null }[]
+    aggregates: AggregateCall[]
     after: { slot: number; f: Fn }[]
     results: { slot: number; type: number }[]
     /** Slots of the keys of GROUP BY. */
@@ -710,7 +710,7 @@ class Planner implements SubqueryCompiler {
       results[n] = { slot, type: x.t }
       if (i.expr.k === 'prop' && i.expr.expr.k === 'var') simple.set(exprKey(i.expr), results[n])
     }
-    const aggregates: { slot: number; make: ReturnType<typeof aggregatorFactory>; counts: number | null }[] = []
+    const aggregates: AggregateCall[] = []
     const made = new Map<string, { slot: number; type: number }>()
     const aggregate = (e: Extract<Expr, { k: 'fn' | 'countStar' }>): { slot: number; type: number } => {
       const id = exprKey(e)
@@ -719,7 +719,7 @@ class Planner implements SubqueryCompiler {
       const slot = this.cc.slot()
       if (e.k === 'countStar') {
         r = { slot, type: T.INT }
-        aggregates.push({ slot, make: aggregatorFactory('count', [], false), counts: -1 })
+        aggregates.push(aggregateCall(slot, 'count', [], false, '*'))
       } else {
         const name = e.name.toLowerCase()
         const spec = AGGREGATES[name]!
@@ -734,7 +734,8 @@ class Planner implements SubqueryCompiler {
         const a = e.args[0]!
         const v = a.k === 'var' ? scope.get(a.name) : undefined
         r = { slot, type: spec.ret | (name === 'count' || name === 'collect' || name === 'sum' ? 0 : T.NULL) }
-        aggregates.push({ slot, make: aggregatorFactory(name, args, e.distinct), counts: name === 'count' && v && (v.type === T.NODE || v.type === T.REL) ? v.slot : null })
+        const counts = name === 'count' && v && (v.type === T.NODE || v.type === T.REL) ? v.slot : null
+        aggregates.push(aggregateCall(slot, name, args, e.distinct, counts))
       }
       made.set(id, r)
       return r

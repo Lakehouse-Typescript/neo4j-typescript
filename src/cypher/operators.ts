@@ -8,7 +8,7 @@ import { RelCursor, type Transaction } from '../store/transaction.ts'
 import { compareOrder, groupKey, groupKeyOf } from '../values/compare.ts'
 import { debugValue, formatValue } from '../values/format.ts'
 import { Float, iadd, isInt, type Int } from '../values/int.ts'
-import type { Aggregator } from './aggregates.ts'
+import type { AggregateCall, Aggregator } from './aggregates.ts'
 import { Exec, YIELD, type Fn, type Row, type RowSource } from './exec.ts'
 import { describe, propertiesOf, rangeBounds } from './functions.ts'
 import { isStorable } from './types.ts'
@@ -607,8 +607,8 @@ export class Aggregate extends Plan {
   readonly name = 'EagerAggregation'
   readonly child: Plan
   readonly keys: readonly { slot: number; f: Fn }[]
-  readonly aggregates: readonly { slot: number; make: () => Aggregator; counts: number | null }[]
-  constructor(child: Plan, keys: readonly { slot: number; f: Fn }[], aggregates: readonly { slot: number; make: () => Aggregator; counts: number | null }[]) {
+  readonly aggregates: readonly AggregateCall[]
+  constructor(child: Plan, keys: readonly { slot: number; f: Fn }[], aggregates: readonly AggregateCall[]) {
     super([child], false)
     this.child = child
     this.keys = keys
@@ -619,8 +619,12 @@ export class Aggregate extends Plan {
     const { child, aggregates } = this
     const { graph, hasChanges } = ctx.tx
     if (hasChanges || !(child instanceof Lookup || child instanceof RelLookup) || !child.countOnly || !(child.child instanceof Argument)) return null
-    const slots = child instanceof Lookup ? [child.slot] : [child.rel, child.from, child.to]
-    if (!aggregates.every((a) => a.counts === -1 || (a.counts !== null && slots.includes(a.counts)))) return null
+    // Each scanned entity appears once, but several relationships can share an endpoint.
+    const unique = child instanceof Lookup ? child.slot : child.rel
+    for (const { counts, distinct } of aggregates) {
+      if (counts === '*' || counts === unique) continue
+      if (distinct || !(child instanceof RelLookup) || (counts !== child.from && counts !== child.to)) return null
+    }
     if (child instanceof Lookup) {
       const { label } = child.countOnly as { label: string | null }
       return label === null ? graph.nodes.size : graph.labelCount(graph.labels.id(label))
@@ -637,6 +641,7 @@ export class Aggregate extends Plan {
       return listSource([out])
     }
     const input = child.open(ctx, arg)
+    if (keys.length === 0 && aggregates.length === 1) return singleAggregate(aggregates[0]!, input, arg, ctx)
     const groups = new Map<unknown, { row: Row; state: Aggregator[] }>()
     let out: Iterator<{ row: Row; state: Aggregator[] }> | null = null
     let single: { row: Row; state: Aggregator[] } | null = null
@@ -675,7 +680,7 @@ export class Aggregate extends Plan {
             }
           }
           const { state } = g
-          for (let i = 0; i < state.length; i++) state[i]!.add(row, ctx)
+          for (let i = 0; i < state.length; i++) state[i]!.add(aggregates[i]!.value(row, ctx), row, ctx)
           if (ctx.tick()) return YIELD
         }
         const r = out.next()
@@ -686,6 +691,34 @@ export class Aggregate extends Plan {
       },
       close: () => input.close?.(),
     }
+  }
+}
+
+/**
+ * A single aggregate without grouping produces one row even on empty input.
+ * Keep the expression and accumulator directly, without a group table or a loop over columns.
+ */
+function singleAggregate(call: AggregateCall, input: RowSource, arg: Row, ctx: Exec): RowSource {
+  const { slot, value } = call
+  const state = call.make()
+  let done = false
+  return {
+    next() {
+      while (!done) {
+        const row = input.next()
+        if (row === YIELD) return row
+        if (row === null) {
+          done = true
+          const out = arg.slice()
+          out[slot] = state.result()
+          return out
+        }
+        state.add(value(row, ctx), row, ctx)
+        if (ctx.tick()) return YIELD
+      }
+      return null
+    },
+    close: () => input.close?.(),
   }
 }
 
