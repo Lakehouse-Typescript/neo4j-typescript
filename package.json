@@ -1,6 +1,6 @@
 {
   "name": "neo4j-database",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Run Cypher queries in a TypeScript graph database embedded in Node.js or served over Bolt and HTTP.",
   "repository": {
     "type": "git",
@@ -12,17 +12,45 @@
   },
   "type": "module",
   "license": "Apache-2.0",
-  "keywords": ["graph", "database", "cypher", "neo4j", "bolt", "embedded", "gql"],
-  "engines": { "node": ">=22.18.0" },
+  "keywords": [
+    "graph",
+    "database",
+    "cypher",
+    "neo4j",
+    "bolt",
+    "embedded",
+    "gql"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "sideEffects": false,
-  "files": ["dist/", "bin/", "docs/", "README.md", "LICENSE", "NOTICE"],
+  "files": [
+    "dist/",
+    "bin/",
+    "docs/",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./server": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
-    "./client": { "types": "./dist/client/index.d.ts", "default": "./dist/client/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
     "./package.json": "./package.json"
   },
-  "bin": { "neo4j-ts": "bin/neo4j-ts.js" },
+  "bin": {
+    "neo4j-ts": "bin/neo4j-ts.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
