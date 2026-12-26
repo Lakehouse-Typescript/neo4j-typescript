@@ -716,43 +716,67 @@ export class Sort extends Plan {
     const limit = this.top ? (this.top(arg, ctx) as number) : Infinity
     const input = this.child.open(ctx, arg)
     const { keys } = this
-    type Item = { key: unknown; more: unknown[] | null; row: Row; n: number }
-    let items: Item[] = []
-    let sorted: Item[] | null = null
-    let i = 0, n = 0
-    const compare = (a: Item, b: Item): number => {
-      const c = compareOrder(a.key, b.key)
+    type Item = { key: unknown; more: unknown[] | null; row: Row }
+    const items: Item[] = []
+    let sorted = false
+    let i = 0
+    // Array.sort is stable. A later row tied with the cutoff cannot enter the first limit rows.
+    const compareKeys = (key: unknown, more: unknown[] | null, b: Item): number => {
+      const c = compareOrder(key, b.key)
       if (c !== 0) return keys[0]!.desc ? -c : c
       for (let k = 1; k < keys.length; k++) {
-        const d = compareOrder(a.more![k - 1], b.more![k - 1])
+        const d = compareOrder(more![k - 1], b.more![k - 1])
         if (d !== 0) return keys[k]!.desc ? -d : d
       }
-      return a.n - b.n
+      return 0
     }
-    const cap = limit === Infinity ? Infinity : Math.max(1024, limit * 2)
+    const compare = (a: Item, b: Item): number => compareKeys(a.key, a.more, b)
+    // Trim in batches so ordered inputs benefit from the native sort's linear runs.
+    let cap = Math.max(128, limit * 2)
+    let rejected = false
     let worst: Item | null = null
+    const trim = (): void => {
+      // Sorting needs a copy and a half.
+      if (items.length > 1 << 19) room(16 * items.length)
+      items.sort(compare)
+      if (items.length > limit) items.length = limit
+    }
+    const trimBatch = (): void => {
+      trim()
+      // On reverse-ordered input every row beats the cutoff. Skip that comparison for one batch.
+      if (worst !== null && !rejected) {
+        cap = Math.max(1024, cap)
+        worst = null
+      } else worst = items[limit - 1]!
+      rejected = false
+    }
+    let more = keys.length > 1 ? new Array<unknown>(keys.length - 1) : null
     return {
       next() {
-        while (sorted === null) {
+        while (!sorted) {
           const row = input.next()
           if (row === YIELD) return row
           if (row === null) {
-            // Sorting needs a copy and a half.
-            if (items.length > 1 << 19) room(16 * items.length)
-            sorted = items.sort(compare)
-            if (sorted.length > limit) sorted.length = limit
+            trim()
+            sorted = true
             break
           }
-          const item: Item = { key: keys[0]!.f(row, ctx), more: keys.length > 1 ? keys.slice(1).map((k) => k.f(row, ctx)) : null, row, n: n++ }
-          if (worst === null || compare(item, worst) < 0) items.push(item)
-          if (items.length >= cap) {
-            items.sort(compare)
-            items = items.slice(0, limit)
-            worst = items.at(-1) ?? null
-          }
+          const key = keys[0]!.f(row, ctx)
+          // Evaluate all keys in order, even when the first key already rules the row out.
+          for (let k = 1; k < keys.length; k++) more![k - 1] = keys[k]!.f(row, ctx)
+          if (limit > 0 && (worst === null || compareKeys(key, more, worst) < 0)) {
+            const item = { key, more, row }
+            // Only a retained row takes ownership of the secondary keys.
+            if (more) more = new Array<unknown>(keys.length - 1)
+            if (limit === 1) items[0] = worst = item
+            else {
+              items.push(item)
+              if (items.length === cap) trimBatch()
+            }
+          } else rejected = true
           if (ctx.tick()) return YIELD
         }
-        return i < sorted.length ? sorted[i++]!.row : null
+        return i < items.length ? items[i++]!.row : null
       },
       close: () => input.close?.(),
     }
