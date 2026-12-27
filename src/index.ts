@@ -15,3 +15,4 @@ export { float, Node, Path, type Properties, Relationship, vector } from './valu
 export { Float } from './values/int.ts'
 export { Point } from './values/spatial.ts'
 export { CypherDate, DateTime, Duration, LocalDateTime, LocalTime, Time } from './values/temporal.ts'
+export { isNeo4jError } from './error-catalog.ts'
