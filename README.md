@@ -112,17 +112,20 @@ await db.close()
 import { openDatabase } from 'neo4j-database'
 
 const db = await openDatabase()
-let sum = 0
-const stream = db.stream<{ n: number }>('UNWIND range(1, 1000000000) AS n RETURN n')
-for await (const { n } of stream) {
-  sum += n
-  if (n === 1000) break
+try {
+  let sum = 0
+  const stream = db.stream<{ n: number }>('UNWIND range(1, 1000000000) AS n RETURN n')
+  for await (const { n } of stream) {
+    sum += n
+    if (n === 1000) break
+  }
+  console.log(sum)
+  // → 500500
+  console.log((await stream.summary).kind)
+  // → r
+} finally {
+  await db.close()
 }
-console.log(sum)
-// → 500500
-console.log((await stream.summary).kind)
-// → r
-await db.close()
 ```
 
 A statement can be stopped with `{ timeout: 500 }` or `{ signal }` as the third argument of `query` and `stream`. One that needs more memory than there is fails with `Neo.TransientError.General.OutOfMemoryError`; the process goes on.
