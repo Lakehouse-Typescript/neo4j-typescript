@@ -318,6 +318,16 @@ npm run typecheck
 
 `test/compare` holds the programs that compare this package with a running Neo4j. Start one that you can afford to lose; they delete its data.
 
+### Check ties across pages
+
+Include equal sort keys on either side of a batch boundary. The ordering
+fixtures check stable results across pages and verify that `LIMIT 1` uses
+secondary keys before choosing the first tied row.
+
+```sh
+node --experimental-strip-types --test test/sort.test.ts
+```
+
 ## License
 
 [Apache License 2.0](LICENSE). The test suite in `test/tck/features` comes from openCypher, see [NOTICE](NOTICE).
