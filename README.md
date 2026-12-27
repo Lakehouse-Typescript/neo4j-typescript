@@ -6,14 +6,14 @@ Node.js 22.18.0+ · [npm](https://www.npmjs.com/package/neo4j-database) · [Ecos
 
 [Quick start](#install) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Embedded](#use-it-in-your-process) · [Server](#run-a-server) · [Development](#development) · [License](#license)
 
-- **Embedded:** `openDatabase()` in memory, or in a directory with a write-ahead log and crash recovery.
-- **Server:** Bolt and HTTP. Tested with the official JavaScript, Python and Java drivers, `cypher-shell` and Neo4j Browser.
-- **Client:** a typed client with a connection pool, for this server or for Neo4j itself.
-- **Command line:** `neo4j-ts server | query | shell | backup`.
+- Use `openDatabase()` for an embedded graph in memory. Supply a directory for a write-ahead log and crash recovery.
+- Serve the graph over Bolt or HTTP. Driver checks cover JavaScript, Python, Java, `cypher-shell` and Neo4j Browser.
+- Connect to either this server or Neo4j with the typed client and connection pool.
+- Run `neo4j-ts` with `server`, `query`, `shell` or `backup` from your terminal.
 
 Answers are checked against the [openCypher TCK](https://github.com/opencypher/openCypher/tree/main/tck) and side by side with Neo4j Community 2026.11. See [Cypher features and compatibility results](docs/compatibility.md).
 
-This project is not made or endorsed by Neo4j, Inc. "Neo4j" and "Cypher" are trademarks of Neo4j, Inc. If you need clustering, roles or a support contract, use Neo4j.
+This project is independently maintained and unaffiliated with Neo4j, Inc. "Neo4j" and "Cypher" are trademarks of Neo4j, Inc. Choose Neo4j for clustering, roles or a support contract.
 
 ## Install
 
@@ -26,7 +26,10 @@ npm install neo4j-database
 ## Use it in your process
 
 Save this as `example.mts` and run `node --experimental-strip-types example.mts`.
-The in-memory query returns two actors and their roles.
+The in-memory example creates a movie, two actors and their roles. The query
+uses a `$title` parameter and sorts by actor name. Look for `r Trinity` on the
+last line. To keep the graph between runs, use `openDatabase({ path: './data' })`
+and run the `CREATE` step once.
 
 ```ts
 import { openDatabase } from 'neo4j-database'
@@ -57,7 +60,7 @@ try {
 }
 ```
 
-Values in a tagged query become parameters, so they can never change the statement. Use `ident` to quote labels and property names in Cypher.
+Tagged queries keep values separate from the Cypher statement by binding them as parameters. Use `ident` to quote labels and property names.
 
 ```ts
 import { ident, openDatabase } from 'neo4j-database'
@@ -128,7 +131,10 @@ try {
 }
 ```
 
-A statement can be stopped with `{ timeout: 500 }` or `{ signal }` as the third argument of `query` and `stream`. One that needs more memory than there is fails with `Neo.TransientError.General.OutOfMemoryError`; the process goes on.
+Pass `{ timeout: 500 }` as the third argument of `query` or `stream` for a
+500 ms deadline. Pass `{ signal }` to cancel from the caller. If a statement exceeds the available memory,
+the engine returns `Neo.TransientError.General.OutOfMemoryError` and keeps
+the process running.
 
 ### Several cores
 
@@ -144,7 +150,7 @@ A server does this by itself. When long statements overlap it starts as many thr
 | `FLOAT` | `number` | `number` with a fraction; `float(1)` for a whole one |
 | `STRING`, `BOOLEAN`, `null` | the same | the same; `undefined` counts as `null` |
 | `LIST`, `MAP` | array, plain object | array, typed array, plain object, `Map` |
-| `NODE`, `RELATIONSHIP`, `PATH` | `Node`, `Relationship`, `Path` | not allowed; pass an `elementId` |
+| `NODE`, `RELATIONSHIP`, `PATH` | `Node`, `Relationship`, `Path` | Pass an `elementId` |
 | `DATE`, `ZONED DATETIME`, … | `CypherDate`, `DateTime`, `LocalDateTime`, `Time`, `LocalTime`, `Duration` | the same, and `Date` |
 | `POINT`, `VECTOR` | `Point`, `Vector` | the same; `vector([…], 'FLOAT32')` |
 

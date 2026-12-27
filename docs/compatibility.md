@@ -40,7 +40,7 @@ Existence, key and type constraints need Neo4j Enterprise; here they are always 
 
 These examples follow the documented Cypher rules where results vary between engines.
 
-- `MATCH (a)-[:R|S]-(b) CREATE (a)-[:S]->(:B)` can find the relationships that it has just created in Neo4j. Here a statement never sees its own later writes.
+- In `MATCH (a)-[:R|S]-(b) CREATE (a)-[:S]->(:B)`, the match uses the graph as it stood before the later writes in the statement. Neo4j can also match relationships created by the same statement.
 - `MATCH ()<-[:R]-(n) DETACH DELETE n` can leave nodes behind in Neo4j that the pattern matches.
 - `RETURN DISTINCT … GROUP BY …` ignores `DISTINCT` in Neo4j.
 - `COUNT { (n)-->() } <> 2.5` is false in Neo4j for two relationships, and comparing such a count with `true` fails.
@@ -52,8 +52,8 @@ Small differences in what is reported: plans have their own operators and estima
 
 ## Things to know
 
-- **Subqueries in expressions** (`EXISTS`, `COUNT`, `COLLECT { … }` and pattern comprehensions) and sorting run to their end without giving other statements a turn, unless the statement has moved to a [reader thread](operations.md#long-queries). Use `CALL (x) { … }` for long ones.
-- **`IST`** as the name of a time zone means India, not Israel, in patterns.
-- **Regular expressions** run in linear time on an engine of this package. Those with look-around, back references or `\b` go to the engine of JavaScript, where an unfortunate pattern can take very long. Do not let strangers write such patterns.
+- **Subqueries in expressions** (`EXISTS`, `COUNT`, `COLLECT { … }` and pattern comprehensions) and sorting run to completion before other statements get a turn, except on a [reader thread](operations.md#long-queries). Use `CALL (x) { … }` for long subqueries.
+- **Time zones** in patterns interpret `IST` as India Standard Time. Use an explicit regional name for Israel.
+- **Regular expressions** use the package’s linear-time engine by default. Patterns with look-around, back references or `\b` use the JavaScript engine and can run for a long time. Restrict those patterns to trusted authors.
 - **Vector search** is approximate above some thousand vectors, as in Neo4j. With a filter it compares all vectors that pass, which is exact but slower.
-- **Integers** arrive as `number` up to 2^53 and as `bigint` above. `SUM` and arithmetic fail on overflow of 64 bits, as in Neo4j.
+- **Integers** arrive as `number` up to 2^53 and `bigint` above it. Keep arithmetic and `SUM` within the 64-bit range. Overflow raises an error, as in Neo4j.

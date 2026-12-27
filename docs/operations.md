@@ -47,9 +47,9 @@ curl -u neo4j:a-long-password -H 'Content-Type: application/json' \
 
 A commit is confirmed when it is in the log and the disk has reported it as written. Commits that arrive together share one write. When the log is larger than 64 MB (`checkpointBytes`) and larger than the last snapshot, a new snapshot is written in the background while the database keeps working.
 
-On opening, the last snapshot is loaded and the log after it is replayed. A transaction that was cut off at the end of the log, by a crash or a power cut, was never confirmed and is removed with a warning. Any other damage stops the start with an error that names the file and place, instead of losing data silently.
+At startup the database loads the latest snapshot and replays the subsequent log. It removes a partial, unconfirmed transaction at the end of the log and emits a warning. For any other damage, startup stops and reports the file and position so you can investigate before proceeding.
 
-With `fsync: false` commits are not waited for. A crash of the process still loses nothing, a power cut can lose about the last second.
+With `fsync: false`, commits return before the disk flush completes. The data survives a process crash. A power outage can cost about the last second of writes. Use the default synchronization behavior when you need durable acknowledgement.
 
 When the disk is full or fails, the transaction that was being written fails, and so does every later write until the database is opened again. Reading keeps working.
 
