@@ -303,6 +303,12 @@ aborted statement rejects with the signal reason. The transaction attempts
 a rollback and propagates cancellation. Keep external effects after commit
 because the callback can run more than once.
 
+## Handle errors
+
+Import `Neo4jError` and `isNeo4jError` from
+`neo4j-database/errors`. Use `isNeo4jError(error, 'Neo.ClientError.Statement.SyntaxError')` to narrow a caught value and its
+`code` in TypeScript. The guard checks the error class and the exact code.
+
 ## Development
 
 ```sh
