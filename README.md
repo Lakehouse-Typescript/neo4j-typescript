@@ -33,26 +33,28 @@ import { openDatabase } from 'neo4j-database'
 
 const db = await openDatabase() // or { path: './data' } to keep the data
 
-await db.query(`
-  CREATE (keanu:Person {name: 'Keanu Reeves', born: 1964}),
-         (carrie:Person {name: 'Carrie-Anne Moss', born: 1967}),
-         (matrix:Movie {title: 'The Matrix', released: 1999}),
-         (keanu)-[:ACTED_IN {role: 'Neo'}]->(matrix),
-         (carrie)-[:ACTED_IN {role: 'Trinity'}]->(matrix)`)
+try {
+  await db.query(`
+    CREATE (keanu:Person {name: 'Keanu Reeves', born: 1964}),
+           (carrie:Person {name: 'Carrie-Anne Moss', born: 1967}),
+           (matrix:Movie {title: 'The Matrix', released: 1999}),
+           (keanu)-[:ACTED_IN {role: 'Neo'}]->(matrix),
+           (carrie)-[:ACTED_IN {role: 'Trinity'}]->(matrix)`)
 
-const { rows, summary } = await db.query<{ name: string; role: string }>(
-  'MATCH (p:Person)-[r:ACTED_IN]->(:Movie {title: $title}) RETURN p.name AS name, r.role AS role ORDER BY name',
-  { title: 'The Matrix' },
-)
-console.log(rows)
-// → [
-// →   { name: 'Carrie-Anne Moss', role: 'Trinity' },
-// →   { name: 'Keanu Reeves', role: 'Neo' }
-// → ]
-console.log(summary.kind, rows[0]?.role)
-// → r Trinity
-
-await db.close()
+  const { rows, summary } = await db.query<{ name: string; role: string }>(
+    'MATCH (p:Person)-[r:ACTED_IN]->(:Movie {title: $title}) RETURN p.name AS name, r.role AS role ORDER BY name',
+    { title: 'The Matrix' },
+  )
+  console.log(rows)
+  // → [
+  // →   { name: 'Carrie-Anne Moss', role: 'Trinity' },
+  // →   { name: 'Keanu Reeves', role: 'Neo' }
+  // → ]
+  console.log(summary.kind, rows[0]?.role)
+  // → r Trinity
+} finally {
+  await db.close()
+}
 ```
 
 Values in a tagged query become parameters, so they can never change the statement. Use `ident` to quote labels and property names in Cypher.
