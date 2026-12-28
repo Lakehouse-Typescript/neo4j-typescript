@@ -19,7 +19,8 @@
     "neo4j",
     "bolt",
     "embedded",
-    "gql"
+    "gql",
+    "typescript"
   ],
   "engines": {
     "node": ">=22.18.0"
@@ -30,6 +31,7 @@
     "bin/",
     "docs/",
     "README.md",
+    "FEATURES.md",
     "LICENSE",
     "NOTICE"
   ],

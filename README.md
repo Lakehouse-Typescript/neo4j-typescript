@@ -2,9 +2,11 @@
 
 Embed a graph in memory or on disk, run parameterized Cypher queries and serve results over Bolt or HTTP. Use the built-in client or connect a Neo4j driver.
 
-Node.js 22.18+ · [`neo4j-database` on npm](https://www.npmjs.com/package/neo4j-database) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.18+ · [`neo4j-database` on npm](https://www.npmjs.com/package/neo4j-database) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
-## Install
+<a id="install"></a>
+
+## Quick start
 
 ```sh
 npm install neo4j-database
