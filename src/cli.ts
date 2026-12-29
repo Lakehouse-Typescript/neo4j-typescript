@@ -14,11 +14,18 @@ import { Node, Path, Relationship } from './values/js.ts'
 
 const HELP = `neo4j-ts: a graph database for Node.js that speaks Cypher and Bolt
 
+Usage:
   neo4j-ts server                   start a server
   neo4j-ts query [cypher]           run statements, from the command line, a file or standard input
   neo4j-ts shell                    type statements one after the other
   neo4j-ts backup <directory>       copy a database that no server has open
   neo4j-ts set-password [user]      set a password while the server is stopped
+
+  -h, --help                        show this help
+  -v, --version                     print the package version
+
+Example:
+  neo4j-ts query 'RETURN 1 AS value' --format json
 
 Server
   --data <directory>                where the data is kept (default: ./data)
@@ -73,7 +80,8 @@ export async function main(args: readonly string[]): Promise<number> {
     try {
       parsed = parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true })
     } catch (e) {
-      throw new Usage((e as Error).message)
+      const message = e instanceof Error ? e.message : String(e)
+      throw new Usage(message.split('. To specify a positional argument')[0])
     }
     const { values: flags, positionals: [command, ...rest] } = parsed
     if (flags.version) {

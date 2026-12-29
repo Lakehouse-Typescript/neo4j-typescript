@@ -1,6 +1,6 @@
-# Neo4j Database — Cypher graph queries in TypeScript and Node.js
+# Neo4j Database
 
-Embed a graph in memory or on disk, run parameterized Cypher queries and serve results over Bolt or HTTP. Use the built-in client or connect a Neo4j driver.
+Query a graph with Cypher directly in Node.js. Keep the graph in memory or save it on disk. To share it with other applications, run the Bolt and HTTP server and connect with the built-in client or a Neo4j driver.
 
 Node.js 22.18+ · [`neo4j-database` on npm](https://www.npmjs.com/package/neo4j-database) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/neo4j-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
@@ -8,13 +8,15 @@ Node.js 22.18+ · [`neo4j-database` on npm](https://www.npmjs.com/package/neo4j-
 
 ## Quick start
 
+Install the package to try an in-memory movie graph.
+
 ```sh
 npm install neo4j-database
 ```
 
 ## Use it in your process
 
-Save this as `example.mts` and run `node example.mts`. The query finds the cast of The Matrix, sorts by name and prints `r Trinity` on the last line.
+Save this as `example.mts` and run `node example.mts`. Two `ACTED_IN` relationships connect the actors to *The Matrix*. Each relationship stores the actor’s role.
 
 ```ts
 import { openDatabase } from 'neo4j-database'
@@ -45,11 +47,15 @@ try {
 }
 ```
 
+The query sorts by actor name, putting Carrie-Anne Moss first. In the final line, `r` identifies a read query and `Trinity` is her role.
+
 For a persistent graph, call `openDatabase({ path: "./data" })` and run the `CREATE` step once.
 
 ## Run a server
 
-Set `NEO4J_AUTH` to `neo4j/` followed by your password, then run `npx neo4j-ts server --data ./data`. Connect to `bolt://localhost:7687` or use the HTTP API on port 7474. See [accounts and access](docs/operations.md#users-and-passwords).
+Before the first start, set `NEO4J_AUTH` to `neo4j/` followed by a password of at least eight characters. See [accounts and access](docs/operations.md#users-and-passwords) for user permissions.
+
+Run `npx neo4j-ts server --data ./data`. Connect a driver to `bolt://localhost:7687` or use the HTTP API on port 7474.
 
 ## Bound transaction retries and statement time
 
