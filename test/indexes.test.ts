@@ -75,6 +75,54 @@ test('an index never changes a result', async (t) => {
   await both('MATCH (n) RETURN n.id, n.a')
 })
 
+for (const kind of ['TEXT', 'POINT']) {
+  test(`${kind} indexes keep matches for other property types in the same query`, async (t) => {
+    const db = await open(t)
+    await db.query(`CREATE ${kind} INDEX byNode FOR (n:N) ON (n.k)`)
+    await db.query(`CREATE ${kind} INDEX byRel FOR ()-[r:R]-() ON (r.k)`)
+    await db.query(`WITH [1,2,3,4,5,6,7,8,9,10,'7',point({x:1,y:2})] AS keys
+      UNWIND range(0, size(keys) - 1) AS i
+      CREATE (:N {k:keys[i], i:i})-[:R {k:keys[i], i:i}]->(:B)`)
+    await db.query('CREATE (:Other {k:7})-[:Other {k:7}]->(:B)')
+
+    for (const pattern of ['(n:N)', '()-[n:R]->()']) {
+      const { rows } = await db.query(`UNWIND [7, '7', null, 99, point({x:1,y:2})] AS key
+        MATCH ${pattern} WHERE n.k = key RETURN n.i AS i ORDER BY i`)
+      assert.deepEqual(rows, [{ i: 6 }, { i: 10 }, { i: 11 }], pattern)
+    }
+    const { rows } = await db.query("SHOW INDEXES YIELD name, readCount WHERE name IN ['byNode','byRel'] RETURN name, readCount ORDER BY name")
+    assert.deepEqual(rows, [{ name: 'byNode', readCount: 1 }, { name: 'byRel', readCount: 1 }])
+  })
+
+  test(`MERGE sees existing and newly created numeric keys with a ${kind} index`, async (t) => {
+    const db = await open(t)
+    await db.query(`CREATE ${kind} INDEX FOR (n:N) ON (n.k)`)
+    await db.query(`CREATE ${kind} INDEX FOR ()-[r:R]-() ON (r.k)`)
+    await db.query('UNWIND range(1, 20) AS i CREATE (:N {k:i})-[:R {k:i}]->(:B)')
+    for (const [pattern, nodes, rels] of [['(n:N {k:key})', 1, 0], ['()-[n:R {k:key}]->()', 2, 1]] as const) {
+      const { rows, summary } = await db.query(`UNWIND [7, 42, 42] AS key MERGE ${pattern}
+        RETURN key, count(DISTINCT n) AS records ORDER BY key`)
+      assert.deepEqual(rows, [{ key: 7, records: 1 }, { key: 42, records: 1 }], pattern)
+      assert.equal(summary.counters.nodesCreated, nodes)
+      assert.equal(summary.counters.relationshipsCreated, rels)
+    }
+  })
+}
+
+test('equality uses other compatible indexes on the same property before scanning', async (t) => {
+  const db = await open(t)
+  await db.query('CREATE TEXT INDEX strings FOR (n:N) ON (n.k)')
+  await db.query('CREATE POINT INDEX points FOR (n:N) ON (n.k)')
+  await db.query('CREATE INDEX pair FOR (n:N) ON (n.k, n.b)')
+  await db.query('CREATE INDEX general FOR (n:N) ON (n.k)')
+  await db.query(`UNWIND range(1, 20) AS i CREATE (:N {k:7}), (:N {k:'7'}), (:N {k:point({x:1,y:2})})`)
+  const { rows } = await db.query(`UNWIND [7, '7', point({x:1,y:2}), null] AS key
+    MATCH (n:N {k:key}) RETURN count(n) AS total`)
+  assert.deepEqual(rows, [{ total: 60 }])
+  const reads = await db.query('SHOW INDEXES YIELD name, readCount WHERE readCount > 0 RETURN name ORDER BY name')
+  assert.deepEqual(reads.rows, [{ name: 'general' }, { name: 'points' }, { name: 'strings' }])
+})
+
 test('indexes are used where they help', async (t) => {
   const db = await open(t)
   await db.query('CREATE INDEX FOR (n:N) ON (n.i)')

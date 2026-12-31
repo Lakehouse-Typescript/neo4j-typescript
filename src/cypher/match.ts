@@ -1023,6 +1023,21 @@ function idAccess<R extends Rec>(sargs: Sarg[], kind: 4 | 5, get: (tx: Transacti
   }
 }
 
+/** TEXT and POINT omit other property types. Equality can still match those values.
+ * The regular filter checks the property after a label or relationship type scan. */
+function fallbackEqual<R extends Rec>(tx: Transaction, index: SchemaIndex, value: unknown): Cursor<R> | null {
+  if (value === null) return null
+  const { entity, props } = index.def
+  const token = index.tokenIds[0]!
+  const kind = typeof value === 'string' ? 'TEXT' : value instanceof Point ? 'POINT' : 'RANGE'
+  for (const other of tx.graph.indexesOn(entity, token)) {
+    const def = other.def
+    if (!other.online || def.props.length !== 1 || def.props[0] !== props[0]) continue
+    if (def.kind === 'RANGE' || def.kind === kind) return seekEqual<R>(tx, other, [value])
+  }
+  return (entity === 'NODE' ? tx.nodesByLabel(token) : tx.relsByType(token)) as Cursor<R>
+}
+
 /** Uses an index when the conditions rule out records it does not hold. */
 function indexAccess<R extends Rec>(index: SchemaIndex, sargs: Sarg[], what: 'Node' | 'Relationship'): Access<R> | null {
   if (!index.online) return null
@@ -1040,7 +1055,7 @@ function indexAccess<R extends Rec>(index: SchemaIndex, sargs: Sarg[], what: 'No
       ...base, name: `${what}IndexSeek`, details: label(s.op), rows, work: rows + 1,
       open: (row, ctx) => {
         const v = f(row, ctx)
-        if (typeof v !== 'string') return null
+        if (typeof v !== 'string') return s.op === '=' ? fallbackEqual<R>(ctx.tx, index, v) : null
         if (s.op === '=') return seekEqual<R>(ctx.tx, index, [v])
         return ctx.tx.readIndex<R>(index, (d) => listCursor((d as TextData).candidates(v) ?? [...(d as TextData).all()]) as Cursor<R>)
       },
@@ -1054,7 +1069,9 @@ function indexAccess<R extends Rec>(index: SchemaIndex, sargs: Sarg[], what: 'No
     return {
       ...base, name: `${what}IndexSeekByRange`, details: label(s.op), rows, work: rows + 1,
       open: (row, ctx) => {
-        const range = pointRange(s, s.values.map((f) => f(row, ctx)))
+        const values = s.values.map((f) => f(row, ctx))
+        if (s.op === '=' && !(values[0] instanceof Point)) return fallbackEqual<R>(ctx.tx, index, values[0])
+        const range = pointRange(s, values)
         if (range === null) return null
         return ctx.tx.readIndex<R>(index, (d) => (d as unknown as { tree: BTree<unknown, R> }).tree.range(range[0], range[1]))
       },
