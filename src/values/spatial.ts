@@ -95,12 +95,19 @@ export function pointField(p: Point, name: string): unknown {
 
 export function pointDistance(a: Point, b: Point): number | null {
   if (a.srid !== b.srid) return null
-  if (!CRS[a.srid]!.geographic) return Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0))
+  if (!CRS[a.srid]!.geographic) {
+    const dx = a.x - b.x, dy = a.y - b.y
+    if (a.z !== undefined || b.z !== undefined) return Math.hypot(dx, dy, (a.z ?? 0) - (b.z ?? 0))
+    const squared = dx * dx + dy * dy
+    // Use scaled arithmetic if squaring overflows or loses precision near zero.
+    return squared >= 2.2250738585072014e-308 && squared < Infinity ? Math.sqrt(squared) : Math.hypot(dx, dy)
+  }
   const rad = Math.PI / 180
   const dLat = (b.y - a.y) * rad
   const dLon = (b.x - a.x) * rad
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.y * rad) * Math.cos(b.y * rad) * Math.sin(dLon / 2) ** 2
-  const c = 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+  // Rounding can put h just above one at antipodes.
+  const c = h >= 1 ? Math.PI : 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
   if (a.z === undefined || b.z === undefined) return EARTH_RADIUS_METERS * c
   return Math.hypot((EARTH_RADIUS_METERS + (a.z + b.z) / 2) * c, a.z - b.z)
 }
