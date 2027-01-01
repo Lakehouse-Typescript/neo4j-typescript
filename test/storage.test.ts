@@ -94,6 +94,28 @@ test('a log that was cut off anywhere loses only the transactions at the cut', a
   }
 })
 
+test('damage to the final committed frame preserves the log for recovery', async (t) => {
+  const path = await tempDir(t)
+  const db = await openDatabase({ path })
+  await db.query('CREATE (:N {i: 1})')
+  await db.close()
+  const log = join(path, 'log-1.wal')
+  const original = await readFile(log)
+  const finalFrame = original.lastIndexOf('N4TF')
+  assert.ok(finalFrame >= 0)
+  for (const offset of [original.length - 1, finalFrame + 4, finalFrame, finalFrame + 8]) {
+    const bytes = Buffer.from(original)
+    bytes[offset]! ^= 0x40
+    await writeFile(log, bytes)
+    await fails(openDatabase({ path }), DAMAGED, /log-1\.wal is damaged/)
+    assert.deepEqual(await readFile(log), bytes)
+  }
+  await writeFile(log, original)
+  const restored = await openDatabase({ path })
+  assert.deepEqual((await restored.query('MATCH (n:N) RETURN count(n) AS n')).rows, [{ n: 1 }])
+  await restored.close()
+})
+
 test('damage before the end is reported, not cut away', async (t) => {
   const path = await tempDir(t)
   const db = await openDatabase({ path })

@@ -83,6 +83,28 @@ class FileReader {
     if (!all || crc32(all.subarray(8)) !== all.readUInt32BE(4)) return null
     return { payload: all.subarray(FRAME_HEADER), flags: all[12]!, synced: all.readUIntBE(13, 6), end: offset + FRAME_HEADER + length }
   }
+  /** A length bit flip can make a complete final frame look like a short write. */
+  async completeButDamaged(offset: number): Promise<boolean> {
+    const header = await this.read(offset, FRAME_HEADER)
+    if (!header) return false
+    const available = this.size - offset - FRAME_HEADER
+    const length = header.readUInt32BE(8)
+    const magic = header.readUInt32BE(0) === MAGIC
+    if (magic && length <= available) return true
+    // For an invalid magic or oversized length, require independent evidence:
+    // the stored checksum matches the bytes with the actual payload length.
+    if (!magic && (length === 0 || length > available)) return false
+    const actual = magic ? available : length
+    const fields = Buffer.from(header.subarray(8))
+    fields.writeUInt32BE(actual)
+    let crc = crc32(fields)
+    for (let pos = 0; pos < actual; pos += 4 << 20) {
+      const chunk = await this.read(offset + FRAME_HEADER + pos, Math.min(4 << 20, actual - pos))
+      if (!chunk) return false
+      crc = crc32(chunk, crc)
+    }
+    return crc === header.readUInt32BE(4)
+  }
   /** Looks for a readable frame after `from` that says that offset was on disk. */
   async provesSynced(from: number): Promise<boolean> {
     const magic = Buffer.alloc(4)
@@ -111,6 +133,7 @@ export async function readFrames(path: string, each: (f: Frame) => void | Promis
     while (at < size) {
       const f = await reader.frame(at)
       if (!f) {
+        if (await reader.completeButDamaged(at)) throw damaged(path, `the complete frame at byte ${at} has an invalid header or checksum.`)
         if (await reader.provesSynced(at)) throw damaged(path, `the data at byte ${at} cannot be read, although it had been written completely.`)
         break
       }
