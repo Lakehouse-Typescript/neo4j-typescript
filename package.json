@@ -1,6 +1,6 @@
 {
   "name": "neo4j-database",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Run Cypher queries in a TypeScript graph database embedded in Node.js or served over Bolt and HTTP.",
   "repository": {
     "type": "git",
