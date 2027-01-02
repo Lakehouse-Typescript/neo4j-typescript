@@ -57,7 +57,9 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "neo4j-ts": "bin/neo4j-ts.js"
+    "neo4j": "bin/neo4j-ts.js",
+    "neo4j-ts": "bin/neo4j-ts.js",
+    "neo4j-typescript": "bin/neo4j-ts.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

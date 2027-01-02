@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
@@ -12,20 +12,22 @@ import { Users } from './server/users.ts'
 import { formatValue } from './values/format.ts'
 import { Node, Path, Relationship } from './values/js.ts'
 
-const HELP = `neo4j-ts: a graph database for Node.js that speaks Cypher and Bolt
+const invokedName = basename(process.argv[1] ?? '')
+const cliName = invokedName === 'neo4j' || invokedName === 'neo4j-typescript' ? invokedName : 'neo4j-ts'
+const HELP = `${cliName}: a graph database for Node.js that speaks Cypher and Bolt
 
 Usage:
-  neo4j-ts server                   start a server
-  neo4j-ts query [cypher]           run statements, from the command line, a file or standard input
-  neo4j-ts shell                    type statements one after the other
-  neo4j-ts backup <directory>       copy a database that no server has open
-  neo4j-ts set-password [user]      set a password while the server is stopped
+  ${cliName} server                   start a server
+  ${cliName} query [cypher]           run statements, from the command line, a file or standard input
+  ${cliName} shell                    type statements one after the other
+  ${cliName} backup <directory>       copy a database that no server has open
+  ${cliName} set-password [user]      set a password while the server is stopped
 
   -h, --help                        show this help
   -v, --version                     print the package version
 
 Example:
-  neo4j-ts query 'RETURN 1 AS value' --format json
+  ${cliName} query 'RETURN 1 AS value' --format json
 
 Server
   --data <directory>                where the data is kept (default: ./data)
@@ -105,7 +107,7 @@ export async function main(args: readonly string[]): Promise<number> {
       default: return await session(flags, command === 'shell' ? null : (rest[0] ?? null), command === 'shell')
     }
   } catch (e) {
-    if (e instanceof Usage) console.error(`${e.message}\nRun "neo4j-ts --help" for the options.`)
+    if (e instanceof Usage) console.error(`${e.message}\nRun "${cliName} --help" for the options.`)
     else console.error(describe(e))
     return e instanceof Usage ? 2 : 1
   }

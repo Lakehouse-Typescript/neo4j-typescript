@@ -7,10 +7,10 @@ import { split } from '../src/cli.ts'
 import { startServer } from '../src/server.ts'
 import { tempDir } from './helpers.ts'
 
-const CODE = `import { main } from ${JSON.stringify(new URL('../src/cli.ts', import.meta.url).href)}; process.exitCode = await main(process.argv.slice(1))`
+const CODE = `import { main } from ${JSON.stringify(new URL('../src/cli.ts', import.meta.url).href)}; process.exitCode = await main(process.argv.slice(2))`
 interface Done { code: number | null; out: string; err: string }
-function cli(args: string[], input = '', env: Record<string, string> = {}): Promise<Done> {
-  const p = spawn(process.execPath, ['--input-type=module', '--no-warnings', '-e', CODE, '--', ...args], { env: { PATH: process.env['PATH'], ...env } })
+function cli(args: string[], input = '', env: Record<string, string> = {}, name = 'neo4j-ts'): Promise<Done> {
+  const p = spawn(process.execPath, ['--input-type=module', '--no-warnings', '-e', CODE, '--', join('bin', name), ...args], { env: { PATH: process.env['PATH'], ...env } })
   let out = '', err = ''
   p.stdout.setEncoding('utf8').on('data', (d: string) => (out += d))
   p.stderr.setEncoding('utf8').on('data', (d: string) => (err += d))
@@ -26,6 +26,19 @@ async function serve(t: TestContext): Promise<Record<string, string>> {
 test('statements are taken apart at semicolons', () => {
   assert.deepEqual(split("RETURN ';' AS `a;b`; // c;\n/* d; */ RETURN \"\\\";\"; MATCH (n"), { statements: ["RETURN ';' AS `a;b`", " // c;\n/* d; */ RETURN \"\\\";\""], rest: ' MATCH (n' })
   assert.deepEqual(split(" ; ;\n// only a comment\n;RETURN 'open; "), { statements: [], rest: "RETURN 'open; " })
+})
+
+test('help and usage errors show the invoked command', async () => {
+  for (const name of ['neo4j', 'neo4j-ts', 'neo4j-typescript']) {
+    const help = await cli(['--help'], '', {}, name)
+    assert.equal(help.code, 0)
+    assert.ok(help.out.startsWith(`${name}: `))
+    assert.ok(help.out.includes(`${name} query [cypher]`))
+    assert.ok(help.out.includes(`${name} query 'RETURN 1 AS value'`))
+    const invalid = await cli(['--unknown'], '', {}, name)
+    assert.equal(invalid.code, 2)
+    assert.ok(invalid.err.includes(`Run "${name} --help"`))
+  }
 })
 
 test('query', async (t) => {
@@ -51,7 +64,7 @@ test('shell', async (t) => {
 
 test('server, backup and set-password', async (t) => {
   const dir = await tempDir(t), data = join(dir, 'data'), copy = join(dir, 'copy')
-  const p = spawn(process.execPath, ['--input-type=module', '--no-warnings', '-e', CODE, '--', 'server', '--data', data, '--bolt-port', '0', '--http-port', 'off'], { env: { NEO4J_AUTH: 'ada/correct-horse' } })
+  const p = spawn(process.execPath, ['--input-type=module', '--no-warnings', '-e', CODE, '--', 'neo4j-ts', 'server', '--data', data, '--bolt-port', '0', '--http-port', 'off'], { env: { NEO4J_AUTH: 'ada/correct-horse' } })
   t.after(() => p.kill('SIGKILL'))
   let log = ''
   p.stderr.pipe(process.stderr)

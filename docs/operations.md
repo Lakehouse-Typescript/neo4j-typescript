@@ -299,6 +299,8 @@ The client has the same methods as the embedded database, so code can move from 
 
 ## Command line
 
+The package installs `neo4j`, `neo4j-ts` and `neo4j-typescript`. All three commands run the same CLI. Run `neo4j-ts --help` for options or `neo4j-ts --version` for the installed version.
+
 ```sh
 neo4j-ts server --memory --no-auth                       # try something out
 neo4j-ts query 'MATCH (n) RETURN count(n) AS n'          # asks the server
