@@ -1,6 +1,6 @@
-# Neo4j Database
+# Neo4j Database - Query graphs with Cypher in Node.js or over Bolt
 
-Query a graph with Cypher directly in Node.js. Keep the graph in memory or save it on disk. To share it with other applications, run the Bolt and HTTP server and connect with the built-in client or a Neo4j driver.
+Keep a graph in memory or save it on disk. To share it with other applications, start the Bolt and HTTP server and connect with the built-in client or a Neo4j driver.
 
 **Deployment:** Give each independent group its own database directory and server. Every signed-in user can read and change the entire graph and manage users. See the [deployment guide](docs/operations.md#planning-a-deployment).
 
