@@ -68,3 +68,23 @@ test('functions check their arguments as Neo4j does', async (t) => {
   await db.query('CREATE (:P {x: 1, y: 2})-[:R {longitude: 3, latitude: 4}]->(:Q {name: 1})')
   assert.deepEqual((await db.query('MATCH (p:P)-[r]->() RETURN point(p).y AS a, point(r).longitude AS b')).rows, [{ a: 2, b: 3 }])
 })
+
+test('range counts inclusive endpoints before allocating near int64 limits', async (t) => {
+  const db = await open(t)
+  for (const args of ['9223372036854775807,9223372036654775805,-2', '-9223372036854775807,-9223372036654775805,2']) {
+    await fails(db.query(`RETURN range(${args}) AS xs`), 'Neo.TransientError.General.OutOfMemoryError', /100000002 entries/)
+  }
+  assert.deepEqual((await db.query('RETURN range(5, 0, -2) AS xs, range(1, 0, 3) AS ys')).rows, [{ xs: [5, 3, 1], ys: [] }])
+})
+
+test('collection membership preserves grouped values and empty probes', async (t) => {
+  const db = await open(t)
+  const xs = '[null, {a: [1]}, 3, 0.0/0.0] + range(10, 30)'
+  for (const [probes, all, any] of [
+    ['[]', true, false], ['[null, {a: [1.0]}, 3, 3]', true, true],
+    ['[4, 3, 4, 5]', false, true], ['[4, 5, 6, 7]', false, false], ['[0.0/0.0, 2, 4, 5]', false, false],
+  ] as const) {
+    const q = `RETURN coll.hasAllOf(${xs}, ${probes}) AS a, coll.hasAnyOf(${xs}, ${probes}) AS b, coll.hasNoneOf(${xs}, ${probes}) AS c`
+    assert.deepEqual((await db.query(q)).rows, [{ a: all, b: any, c: !any }])
+  }
+})

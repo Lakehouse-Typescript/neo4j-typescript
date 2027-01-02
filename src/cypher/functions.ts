@@ -413,9 +413,11 @@ export function rangeBounds(args: unknown[]): { from: Int; to: Int; step: Int } 
 }
 def(L, 'range', [T.INT, T.INT, T.INT], T.LIST, (args) => {
   const { from, to, step } = rangeBounds(args)
-  const n = (Number(to) - Number(from)) / Number(step)
-  if (n > MAX_LIST) throw new Neo4jError('Neo.TransientError.General.OutOfMemoryError', `range() would create a list with ${Math.floor(n)} entries. UNWIND range(...) does not build the list.`, { gqlStatus: '50N42' })
-  countList(n)
+  if (step > 0 ? from > to : from < to) return []
+  // Subtract before converting to Number so close int64 endpoints stay distinct.
+  const n = (BigInt(to) - BigInt(from)) / BigInt(step) + 1n
+  if (n > MAX_LIST) throw new Neo4jError('Neo.TransientError.General.OutOfMemoryError', `range() would create a list with ${n} entries. UNWIND range(...) does not build the list.`, { gqlStatus: '50N42' })
+  countList(Number(n))
   const out: Int[] = []
   if (typeof from === 'number' && typeof to === 'number' && typeof step === 'number') {
     if (step > 0) for (let i = from; i <= to; i += step) out.push(i)
@@ -460,10 +462,37 @@ def(L, 'coll.zip', [T.LIST, T.LIST], T.LIST, ([a, b]) => {
   const y = list('coll.zip', b)
   return list('coll.zip', a).slice(0, y.length).map((x, i) => [x, y[i]])
 })
-const hasItem = (l: unknown, x: unknown): boolean => (l as unknown[]).some((y) => groupKey(y) === groupKey(x))
-def(L, 'coll.hasAllOf', [T.LIST, T.LIST], T.BOOL, ([a, b]) => list('coll.hasAllOf', b).every((x) => hasItem(a, x)))
-def(L, 'coll.hasAnyOf', [T.LIST, T.LIST], T.BOOL, ([a, b]) => list('coll.hasAnyOf', b).some((x) => hasItem(a, x)))
-def(L, 'coll.hasNoneOf', [T.LIST, T.LIST], T.BOOL, ([a, b]) => !list('coll.hasNoneOf', b).some((x) => hasItem(a, x)))
+function membership(values: unknown[], probes: unknown[]): (x: unknown) => boolean {
+  // Avoid allocating an index for short lists or a single lookup.
+  if (values.length < 16 || probes.length < 4) return (x) => {
+    const key = groupKey(x)
+    return values.some((y) => groupKey(y) === key)
+  }
+  // Index only the prefix visited, so an early match can still stop the scan.
+  const seen = new Set<unknown>()
+  let next = 0
+  return (x) => {
+    const key = groupKey(x)
+    // Set considers NaN equal to itself, unlike the strict comparison above.
+    if (Number.isNaN(key)) return false
+    if (seen.has(key)) return true
+    while (next < values.length) {
+      const candidate = groupKey(values[next++])
+      seen.add(candidate)
+      if (candidate === key) return true
+    }
+    return false
+  }
+}
+for (const name of ['coll.hasAllOf', 'coll.hasAnyOf', 'coll.hasNoneOf']) {
+  def(L, name, [T.LIST, T.LIST], T.BOOL, ([a, b]) => {
+    const probes = list(name, b)
+    const has = membership(list(name, a), probes)
+    if (name === 'coll.hasAllOf') return probes.every(has)
+    const any = probes.some(has)
+    return name === 'coll.hasAnyOf' ? any : !any
+  })
+}
 
 // ---------------------------------------------------------------- graph values
 const G = 'Scalar'
